@@ -47,10 +47,15 @@
     <button id="btnUpload">🖼️ 작품 올리기</button>
     <button id="btnList">🔎 작품 찾아가기</button>
     <button id="btnMe">🙂 내 모습</button>
+    <button id="btnHelp">❓ 조작법 (F)</button>
     <button id="btnSettings" hidden>⚙️ 설정</button>
     <button id="btnOut">나가기</button>
   </header>
-  <form id="sayForm"><input id="sayInput" maxlength="30" placeholder="말풍선 인사 (화면을 끌면 둘러보기)"><button>말하기</button></form>
+  <div id="pad">
+    <button id="btnView" type="button" title="보기 바꾸기 (V)">👀<small>보기</small></button>
+    <button id="btnJump" type="button" title="점프 (스페이스바)">⬆️<small>점프</small></button>
+  </div>
+  <form id="sayForm"><input id="sayInput" maxlength="30" placeholder="말풍선 인사"><button>말하기</button></form>
 </section>
 
 <dialog id="dlg"><button class="close" aria-label="닫기">✕</button><div id="dlgBody"></div></dialog>

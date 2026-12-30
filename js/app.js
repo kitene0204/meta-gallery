@@ -269,6 +269,10 @@ function editWork(work) {
   redraw();
 }
 $('#btnUpload').onclick = () => editWork(null);
+// 누른 뒤 초점을 풀어야 스페이스바가 버튼을 다시 누르지 않습니다.
+$('#btnJump').onpointerdown = (e) => { e.preventDefault(); world?.jump(); };
+$('#btnView').onclick = (e) => { world?.view(); e.currentTarget.blur(); };
+addEventListener('click', (e) => { if (!$('#dlg').open) e.target.closest?.('header button')?.blur(); });
 
 $('#btnList').onclick = () => {
   const grid = h('div', { className: 'grid' });
@@ -292,6 +296,31 @@ $('#btnMe').onclick = () => {
     closeDialog();
   })));
 };
+
+// ── 조작법 안내 (F 키) ────────────────────────────
+function toggleHelp() {
+  if ($('#dlg').open && $('#dlgBody .help')) return closeDialog();
+  if ($('#dlg').open || $('#play').hidden) return; // 다른 창이 열려 있으면 그대로 둡니다.
+  const line = (key, what) => h('li', {}, h('b', {}, key), h('span', {}, what));
+  show(h('h2', {}, '❓ 조작법'),
+    h('ul', { className: 'comments help' },
+      line('W A S D · 방향키', '걷기'),
+      line('Space', '점프 (누르고 있으면 콩콩)'),
+      line('Shift', '달리기'),
+      line('V · 👀', '1인칭 보기 바꾸기'),
+      line('Q E · 화면 끌기', '둘러보기'),
+      line('누르기(터치)', '그곳으로 걷기, 문은 들어가기, 작품은 보기'),
+      line('F', '이 안내 열고 닫기')),
+    h('p', {}, '광장 오른쪽 점프 놀이터에서 ⭐까지 올라가 보세요!'),
+    h('p', {}, '친구 작품에는 고운 말로 한마디 남겨요.'));
+}
+$('#btnHelp').onclick = (e) => { e.currentTarget.blur(); toggleHelp(); };
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  e.preventDefault();
+  toggleHelp();
+});
 
 // ── 선생님 설정 ───────────────────────────────────
 function showSettings() {

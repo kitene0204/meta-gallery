@@ -2,7 +2,8 @@
 // 모양과 질감은 모두 여기서 직접 그립니다.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const SPEED = 7; // 1초에 블록 7칸
+const SPEED = 7; // 1초에 블록 7칸 (Shift 를 누르면 달리기)
+const JUMP = 8, GRAVITY = 22; // 한 번 뛰면 블록 약 1.4칸 높이
 const FRAMES = { wood: '#8b5a2b', gold: '#d4a017', sky: '#4aa3df', pink: '#e86a92', leaf: '#4f9d69', night: '#2f2a4a' };
 export const frameColor = (k) => FRAMES[k] || FRAMES.wood;
 export const frameKeys = Object.keys(FRAMES);
@@ -143,12 +144,13 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
   }
 
   // ── 장소 만들기 ────────────────────────────────
-  const me = { x: 0, z: 0, name: '', face: '🐻', say: '', sayUntil: 0 };
+  const me = { x: 0, z: 0, y: 0, vy: 0, name: '', face: '🐻', say: '', sayUntil: 0 };
   const peers = new Map();
   const keys = new Set();
   let data = { halls: [], works: [] };
   let hall = null; // null = 광장
   let stage = null, spots = [], bounds = { x: 12, z0: -12, z1: 12 }, signature = '';
+  let solids = [], firstPerson = false;
   let target = null, pending = null, mine = null, yaw = 0, last = 0, sent = 0, alive = true;
   const look = new THREE.Vector3();
 
@@ -166,6 +168,15 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     scene.fog = new THREE.Fog(scene.background, 40, 90); // 먼 곳은 하늘로 흐려지게
     g.add(earth);
   }
+  // 올라탈 수 있는 블록: 윗면에 설 수 있고, 옆으로는 뚫고 지나가지 못합니다.
+  function solid(g, material, x, z, size, height) {
+    block(g, material, x, height / 2, z, size, height, size);
+    solids.push({ x, z, half: size / 2 + 0.25, top: height });
+  }
+  const floorAt = (x, z, y) => solids.reduce((top, s) =>
+    (Math.abs(x - s.x) < s.half && Math.abs(z - s.z) < s.half && s.top <= y + 0.05 ? Math.max(top, s.top) : top), 0);
+  const blocked = (x, z, y) => solids.some((s) => Math.abs(x - s.x) < s.half && Math.abs(z - s.z) < s.half && s.top > y + 0.05);
+
   function tree(g, x, z, h) {
     block(g, mat('#7a5230', 'log'), x, h / 2, z, 0.8, h, 0.8);
     block(g, mat('#3f8f46', 'noise'), x, h + 0.6, z, 3, 1.4, 3);
@@ -219,6 +230,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     const g = new THREE.Group();
     stage = g;
     spots = [];
+    solids = [];
     const theme = data.halls.find((h) => h.id === hall);
     scene.background = new THREE.Color(theme ? '#cfe8ff' : '#8fccff');
     if (!theme) {
@@ -234,6 +246,12 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
         block(g, mat('#3f8f46'), x, 0.15, z, 0.12, 0.3, 0.12);
         block(g, mat(['#ff6b6b', '#ffd43b', '#ffffff', '#cc5de8'][i % 4]), x, 0.38, z, 0.28, 0.2, 0.28);
       }
+      // 점프 놀이터: 블록 계단을 올라가 꼭대기의 별을 만나요.
+      const steps = [['#b08050', 'plank'], ['#9a9a9a', 'brick'], ['#c96f4a', 'brick'], ['#d4a017', 'noise']];
+      steps.forEach(([color, kind], i) => solid(g, mat(color, kind), bounds.x - 8 + i * 1.7, 6, 1.6, i + 1));
+      const star = label('⭐', { size: 1.1, bg: '#ffffff00' });
+      star.position.set(bounds.x - 8 + 3 * 1.7, 7, 6);
+      g.add(star);
       for (let i = 0; i < 8; i++) block(g, mat('#ffffff'), (i * 17) % 60 - 30, 14 + (i % 3), -20 - (i * 11) % 30, 6, 1, 3);
     } else {
       const works = data.works.filter((w) => w.hall === hall);
@@ -297,7 +315,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     build();
   }
 
-  const state = () => ({ name: me.name, face: me.face, x: +me.x.toFixed(2), y: +me.z.toFixed(2), hall, say: performance.now() < me.sayUntil ? me.say : '' });
+  const state = () => ({ name: me.name, face: me.face, x: +me.x.toFixed(2), y: +me.z.toFixed(2), j: +me.y.toFixed(2), hall, say: performance.now() < me.sayUntil ? me.say : '' });
   const report = () => { sent = performance.now(); onMove(state()); };
 
   function enter(id) {
@@ -305,6 +323,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     rebuild();
     target = pending = null;
     yaw = 0;
+    me.y = me.vy = 0;
     me.x = (Math.random() - 0.5) * 6; // 친구끼리 겹치지 않게
     me.z = hall ? bounds.z1 - 3.5 : 3;
     look.set(me.x, 1.5, me.z);
@@ -316,6 +335,12 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     if (spot.kind === 'door') enter(spot.hall.id);
     else if (spot.kind === 'exit') enter(null);
     else onOpenWork(spot.id);
+  }
+
+  function jump() {
+    if (!alive || me.y > floorAt(me.x, me.z, me.y) + 0.01) return; // 공중에서는 다시 뛰지 않아요
+    me.vy = JUMP;
+    report();
   }
 
   function resize() {
@@ -331,13 +356,14 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     if (!alive) return;
     const dt = Math.min(0.1, (t - last) / 1000 || 0);
     last = t;
-    const right = (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0);
-    const forward = (keys.has('ArrowUp') || keys.has('w') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('s') ? 1 : 0);
-    yaw += ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 1.8;
+    const right = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
+    const forward = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
+    yaw += ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * dt * 1.8;
     let dx = right * Math.cos(yaw) - forward * Math.sin(yaw);
     let dz = -right * Math.sin(yaw) - forward * Math.cos(yaw);
     const manual = right || forward;
-    let distance = SPEED * dt;
+    let distance = SPEED * dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.7 : 1);
+    if (keys.has('Space')) jump(); // 누르고 있으면 계속 콩콩
     if (manual) target = pending = null;
     else if (target) {
       const gx = target.x - me.x, gz = target.z - me.z, d = Math.hypot(gx, gz);
@@ -350,8 +376,14 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     }
     const n = Math.hypot(dx, dz), moving = n > 0;
     if (moving) {
-      me.x = Math.max(-bounds.x, Math.min(bounds.x, me.x + (dx / n) * distance));
-      me.z = Math.max(bounds.z0, Math.min(bounds.z1, me.z + (dz / n) * distance));
+      const nx = Math.max(-bounds.x, Math.min(bounds.x, me.x + (dx / n) * distance));
+      const nz = Math.max(bounds.z0, Math.min(bounds.z1, me.z + (dz / n) * distance));
+      // 가로·세로를 따로 옮겨서 블록에 닿아도 옆으로 미끄러집니다.
+      const bumpX = blocked(nx, me.z, me.y);
+      if (!bumpX) me.x = nx;
+      const bumpZ = blocked(me.x, nz, me.y);
+      if (!bumpZ) me.z = nz;
+      if (target && (bumpX || bumpZ)) jump(); // 눌러서 걸을 때 블록을 만나면 알아서 뛰기
       mine.rotation.y = Math.atan2(dx, dz);
       // 방향키로 문 앞에 가면 바로 드나듭니다.
       if (manual) {
@@ -359,15 +391,22 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
         if (door) arrive(door);
       }
     }
-    if (t - sent > (moving ? 150 : 2000)) report();
+    me.vy -= GRAVITY * dt;
+    me.y += me.vy * dt;
+    const floor = floorAt(me.x, me.z, me.y - me.vy * dt);
+    if (me.y <= floor) { me.y = floor; me.vy = 0; }
+    const airborne = me.y > floor + 0.01;
+    if (t - sent > (moving || airborne ? 150 : 2000)) report();
 
     const now = performance.now();
-    mine.position.set(me.x, 0, me.z);
-    animate(mine, moving, t, now < me.sayUntil ? me.say : '');
+    mine.position.set(me.x, me.y, me.z);
+    mine.visible = !firstPerson;
+    animate(mine, moving || airborne, t, now < me.sayUntil ? me.say : '');
     for (const [id, p] of peers) {
       if (now - p.seen > 8000) { scene.remove(p.model); peers.delete(id); continue; }
       p.model.visible = p.hall === hall;
       const gx = p.x - p.model.position.x, gz = p.y - p.model.position.z, far = Math.hypot(gx, gz);
+      p.model.position.y += ((Number(p.j) || 0) - p.model.position.y) * Math.min(1, dt * 14);
       if (far > 8) p.model.position.set(p.x, 0, p.y);
       else if (far > 0.05) {
         const k = Math.min(1, dt * 8);
@@ -378,9 +417,14 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     }
 
     resize();
-    look.lerp(new THREE.Vector3(me.x, 1.5, me.z), Math.min(1, dt * 8));
-    camera.position.set(look.x + Math.sin(yaw) * 10, 7.5, look.z + Math.cos(yaw) * 10);
-    camera.lookAt(look.x, 1.8, look.z - 0.001);
+    look.lerp(new THREE.Vector3(me.x, me.y + 1.5, me.z), Math.min(1, dt * 8));
+    if (firstPerson) {
+      camera.position.set(me.x, me.y + 1.75, me.z);
+      camera.lookAt(me.x - Math.sin(yaw), me.y + 1.75, me.z - Math.cos(yaw));
+    } else {
+      camera.position.set(look.x + Math.sin(yaw) * 10, look.y + 6, look.z + Math.cos(yaw) * 10);
+      camera.lookAt(look.x, look.y + 0.3, look.z - 0.001);
+    }
     renderer.render(scene, camera);
     requestAnimationFrame(step);
   }
@@ -410,10 +454,14 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
   const cancel = () => { drag = null; };
   const down = (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (/^(Arrow\w+|w|a|s|d|q|e)$/.test(k)) { keys.add(k); e.preventDefault(); }
+    if (e.code === 'KeyV' && !e.repeat) firstPerson = !firstPerson;
+    if (/^(Arrow\w+|Key[WASDQE]|Shift\w+|Space)$/.test(e.code)) {
+      if (e.code === 'Space' && !e.repeat) jump();
+      keys.add(e.code);
+      e.preventDefault();
+    }
   };
-  const up = (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const up = (e) => keys.delete(e.code);
   const blur = () => keys.clear();
   const listeners = [[canvas, 'pointerdown', press], [canvas, 'pointermove', move], [canvas, 'pointerup', release],
     [canvas, 'pointercancel', cancel], [window, 'keydown', down], [window, 'keyup', up], [window, 'blur', blur]];
@@ -443,6 +491,8 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       enter(null);
       requestAnimationFrame(step);
     },
+    jump,
+    view() { firstPerson = !firstPerson; },
     face(f) { me.face = f; dress(); report(); },
     say(msg) { me.say = msg; me.sayUntil = performance.now() + 4000; report(); },
     peer(p) {
@@ -463,6 +513,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       const s = spots.find((x) => x.id === id);
       if (!s) return;
       me.x = s.x; me.z = s.z + 1;
+      me.y = me.vy = 0;
       look.set(me.x, 1.5, me.z);
       mine.rotation.y = Math.PI;
       report();

@@ -30,6 +30,10 @@ header span { margin-right: auto; }
 #sayForm { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; width: min(420px, 94%); }
 
 #sayForm button { white-space: nowrap; }
+#pad { position: absolute; right: 12px; bottom: 74px; display: flex; flex-direction: column; gap: 10px; }
+#pad button { width: 66px; height: 66px; border-radius: 50%; padding: 0; font-size: 1.4rem; background: #fffd; display: grid; place-content: center; user-select: none; touch-action: manipulation; }
+#pad small { font-size: .75rem; }
+ul.help b { min-width: 9.5em; }
 
 dialog { border: 0; border-radius: 22px; padding: 20px; width: min(640px, 94vw); max-height: 90vh; overflow: auto; background: #fffaf0; }
 dialog::backdrop { background: #0007; }
