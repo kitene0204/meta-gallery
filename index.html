@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>메타버스 전시관</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="entry">
+  <div class="card">
+    <h1>🎨 메타버스 전시관</h1>
+    <p id="practiceNote" hidden>연습 모드: 이 컴퓨터에만 저장돼요</p>
+    <nav class="tabs">
+      <button data-tab="join" class="on">친구 입장</button>
+      <button data-tab="teacher">선생님 입장</button>
+      <button data-tab="create">새 전시관 만들기</button>
+    </nav>
+    <form id="join">
+      <label>입장 코드<input name="code" required autocapitalize="off" placeholder="예: class-3-2"></label>
+      <label>내 이름<input name="name" required maxlength="12"></label>
+      <label>내 비밀번호 (숫자 4자리)<input name="pin" required type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
+      <button class="big">들어가기</button>
+    </form>
+    <form id="teacher" hidden>
+      <label>입장 코드<input name="code" required autocapitalize="off"></label>
+      <label>선생님 비밀번호<input name="pw" required type="password"></label>
+      <button class="big">들어가기</button>
+    </form>
+    <form id="create" hidden>
+      <label>전시관 이름<input name="title" required maxlength="40" placeholder="예: 3학년 2반 미술관"></label>
+      <label>입장 코드 (영어·숫자)<input name="code" required autocapitalize="off" pattern="[a-zA-Z0-9\-]{3,20}"></label>
+      <label>선생님 비밀번호 (4자 이상)<input name="pw" required type="password" minlength="4"></label>
+      <button class="big">만들기</button>
+    </form>
+  </div>
+</main>
+
+<section id="play" hidden>
+  <canvas id="world"></canvas>
+  <header>
+    <strong id="title"></strong>
+    <span id="place"></span>
+    <button id="btnUpload">🖼️ 작품 올리기</button>
+    <button id="btnList">🔎 작품 찾아가기</button>
+    <button id="btnMe">🙂 내 모습</button>
+    <button id="btnSettings" hidden>⚙️ 설정</button>
+    <button id="btnOut">나가기</button>
+  </header>
+  <form id="sayForm"><input id="sayInput" maxlength="30" placeholder="말풍선으로 인사하기"><button>말하기</button></form>
+</section>
+
+<dialog id="dlg"><button class="close" aria-label="닫기">✕</button><div id="dlgBody"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
