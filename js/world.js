@@ -42,7 +42,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
 
   function enter(id, at) {
     hall = id; layout(); target = pending = null;
-    me.x = at?.x ?? size.w / 2;
+    me.x = at?.x ?? size.w / 2 + (Math.random() - 0.5) * 240; // 친구끼리 겹치지 않게
     me.y = at?.y ?? size.h - 240;
     onHall(hall);
     onMove(state()); sent = last;
