@@ -1,13 +1,15 @@
 # 메타버스 전시관
-아이들이 미술 작품을 주제별 관에 걸고, 꾸미고, 돌아다니며 댓글을 남기는 웹앱.
+아이들이 미술 작품을 주제별 관에 걸고, 꾸미고, 블록으로 만든 3D 세상을 돌아다니며 댓글을 남기는 웹앱.
+주소: https://kitene0204.github.io/meta-gallery/ (main 에 올리면 자동 배포)
+조작: 누른 곳으로 걷기, 끌어서 둘러보기, 키보드는 WASD·방향키(걷기)와 Q·E(돌리기)
 
-## 지금 (연습 모드)
-`node serve.mjs` 실행 후 http://localhost:5188 접속. 이 컴퓨터에만 저장됩니다.
+## 연습 모드
+`node serve.mjs` 실행 후 http://localhost:5188/?practice=1 접속. 이 컴퓨터에만 저장됩니다.
 
 ## 친구들과 함께 쓰기
-1. Supabase(에듀랩) SQL Editor 에서 `supabase/setup.sql` 실행
-2. `js/config.js` 의 `PRACTICE` 를 `false` 로
-3. 웹에 배포하고, 선생님이 '새 전시관 만들기' → 설정의 '입장 주소 복사'를 친구들에게 전달
+1. Supabase(에듀랩)에는 `supabase/setup.sql` 을 이미 실행했습니다. 바꾸면 SQL Editor 에서 다시 실행하세요.
+2. `js/config.js` 의 `PRACTICE` 는 `false` 입니다.
+3. 선생님이 '새 전시관 만들기' → 설정의 '입장 주소 복사'를 친구들에게 전달
 
 ## 알아둘 점
 - 작품을 지워도 그림 파일은 Supabase 보관함(mg-art)에 남습니다.
