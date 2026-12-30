@@ -55,6 +55,8 @@ create table if not exists public.mg_stickers (
   primary key (work_id, member_id, sticker)
 );
 
+alter table public.mg_stickers add column if not exists n int not null default 1;
+
 alter table public.mg_rooms    enable row level security;
 alter table public.mg_members  enable row level security;
 alter table public.mg_works    enable row level security;
@@ -140,7 +142,7 @@ begin
         'description', w.description, 'image', w.image, 'deco', w.deco, 'approved', w.approved,
         'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'owner', c.member_id, 'author', cm.name, 'body', c.body) order by c.created_at)
                               from mg_comments c join mg_members cm on cm.id = c.member_id where c.work_id = w.id), '[]'::jsonb),
-        'stickers', coalesce((select jsonb_agg(jsonb_build_object('who', s.member_id, 'sticker', s.sticker))
+        'stickers', coalesce((select jsonb_agg(jsonb_build_object('who', s.member_id, 'sticker', s.sticker, 'n', s.n))
                               from mg_stickers s where s.work_id = w.id), '[]'::jsonb)
       ) order by w.created_at)
       from mg_works w join mg_members a on a.id = w.member_id
@@ -259,6 +261,17 @@ begin
   update mg_members set pin_hash = crypt(p_pin, gen_salt('bf')), token = gen_random_uuid(), fails = 0, locked_until = null
    where id = p_member and room_code = me.room_code and not is_teacher;
 end $$;
+
+-- 하트는 누를 때마다 쌓입니다(한 사람이 한 작품에 999개까지). 화면이 모아서 한 번에 보냅니다.
+create or replace function public.mg_heart(p_token uuid, p_work uuid, p_n int)
+returns void language plpgsql security definer set search_path = public as $$
+declare me mg_members := mg_me(p_token); add_n int := least(greatest(coalesce(p_n, 1), 1), 50);
+begin
+  if not exists (select 1 from mg_works where id = p_work and room_code = me.room_code and (approved or member_id = me.id or me.is_teacher)) then return; end if;
+  insert into mg_stickers(work_id, member_id, sticker, n) values (p_work, me.id, '❤️', add_n)
+  on conflict (work_id, member_id, sticker) do update set n = least(mg_stickers.n + add_n, 999);
+end $$;
+grant execute on function public.mg_heart(uuid, uuid, int) to anon, authenticated;
 
 revoke all on function public.mg_me(uuid) from public, anon, authenticated;
 do $$
