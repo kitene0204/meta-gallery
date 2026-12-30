@@ -105,6 +105,14 @@ const local = {
     const i = w.stickers.findIndex((s) => s.who === me.id && s.sticker === a.p_sticker);
     if (i >= 0) w.stickers.splice(i, 1); else w.stickers.push({ who: me.id, sticker: a.p_sticker });
   },
+  mg_heart(db, a) {
+    const me = who(db, a.p_token);
+    const w = db.works.find((x) => x.id === a.p_work && x.room === me.room);
+    if (!w) return;
+    const n = Math.min(Math.max(a.p_n || 1, 1), 50);
+    const mine = w.stickers.find((s) => s.who === me.id && s.sticker === '❤️');
+    if (mine) mine.n = Math.min((mine.n || 1) + n, 999); else w.stickers.push({ who: me.id, sticker: '❤️', n });
+  },
   mg_set_avatar(db, a) { who(db, a.p_token).avatar = a.p_avatar; },
   mg_save_settings(db, a) {
     const me = who(db, a.p_token); teacherOnly(me);

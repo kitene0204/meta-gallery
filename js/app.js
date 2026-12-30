@@ -48,7 +48,7 @@ function show(...content) {
 }
 const closeDialog = () => $('#dlg').close();
 $('#dlg .close').onclick = closeDialog;
-$('#dlg').addEventListener('close', () => { openWork = null; });
+$('#dlg').addEventListener('close', () => { if (!$('#dlg').open) openWork = null; }); // 닫고 바로 다시 연 경우는 그대로 둠
 
 // ── 입장 ─────────────────────────────────────────
 $('#practiceNote').hidden = !practice;
@@ -178,12 +178,31 @@ function showWork(id) {
   updateTalk(id);
 }
 
+// ── 하트: 누를 때마다 쌓임 ────────────────────────
+// 바로 숫자를 올려 보여 주고, 연달아 누른 것은 모아서 한 번에 저장합니다.
+const waiting = new Map(); // 작품 id → 아직 저장 안 한 하트 수
+const heartsOf = (w) => w.stickers.reduce((sum, s) => sum + (s.sticker === '❤️' ? s.n || 1 : 0), 0) + (waiting.get(w.id) || 0);
+function tapHeart(id) {
+  const first = !waiting.get(id);
+  waiting.set(id, Math.min((waiting.get(id) || 0) + 1, 50));
+  updateTalk(id);
+  if (!first) return;
+  const owner = token;
+  setTimeout(guard(async () => {
+    const n = waiting.get(id);
+    waiting.delete(id);
+    if (token !== owner) return;
+    try { await act('mg_heart', { p_work: id, p_n: n }); } finally { updateTalk(id); }
+  }), 700);
+}
+
 // 댓글·스티커 부분만 다시 그려서, 쓰고 있던 글이 지워지지 않게 합니다.
 function updateTalk(id) {
   const box = $('#talk'), w = data.works.find((x) => x.id === id);
-  if (!box || !w) return;
+  if (!box || !w || openWork !== id) return; // 다른 작품 창에 덮어쓰지 않기
   box.replaceChildren(
     h('div', { className: 'row pick' }, REACTIONS.map((r) => {
+      if (r === '❤️') return h('button', { className: 'heart', onclick: () => tapHeart(id) }, `❤️ ${heartsOf(w) || ''}`);
       const list = w.stickers.filter((s) => s.sticker === r);
       return h('button', {
         className: list.some((s) => s.who === data.me.id) ? 'on' : '',

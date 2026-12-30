@@ -7,7 +7,7 @@
 `node serve.mjs` 실행 후 http://localhost:5188/?practice=1 접속. 이 컴퓨터에만 저장됩니다.
 
 ## 친구들과 함께 쓰기
-1. Supabase(에듀랩)에는 `supabase/setup.sql` 을 이미 실행했습니다. 바꾸면 SQL Editor 에서 다시 실행하세요.
+1. Supabase(에듀랩)에는 `supabase/setup.sql` 과 `update1.sql`(하트 누적)을 이미 실행했습니다. 바꾸면 SQL Editor 에서 다시 실행하세요.
 2. `js/config.js` 의 `PRACTICE` 는 `false` 입니다.
 3. 선생님이 '새 전시관 만들기' → 설정의 '입장 주소 복사'를 친구들에게 전달
 

@@ -96,6 +96,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     s.scale.set(size * material.userData.ratio, size, 1);
     return s;
   }
+  const hearts = (w) => w.stickers.reduce((sum, s) => sum + (s.sticker === '❤️' ? s.n || 1 : 0), 0);
   const short = (s, n) => (s.length > n ? s.slice(0, n) + '…' : s);
 
   // ── 블록 캐릭터 ────────────────────────────────
@@ -283,7 +284,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
         }
         const title = label(short(w.title, 12), { size: 0.5 });
         title.position.set(x, 4.3, z + 0.3);
-        const by = label(w.approved ? `${w.author} · 💬${w.comments.length}` : `${w.author} · 확인 기다리는 중`, { size: 0.36 });
+        const by = label(w.approved ? `${w.author} · ❤️${hearts(w)} 💬${w.comments.length}` : `${w.author} · 확인 기다리는 중`, { size: 0.36 });
         by.position.set(x, 0.4, z + 0.8);
         g.add(title, by);
         spots.push(spot);
@@ -307,7 +308,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
 
   // 화면에 보이는 것이 바뀌었을 때만 다시 만듭니다.
   const describe = () => JSON.stringify([hall, data.halls, data.works.map((w) =>
-    [w.id, w.hall, w.title, w.author, w.approved, w.deco, w.image.length, w.comments.length])]);
+    [w.id, w.hall, w.title, w.author, w.approved, w.deco, w.image.length, w.comments.length, hearts(w)])]);
   function rebuild() {
     const next = describe();
     if (next === signature) return;
