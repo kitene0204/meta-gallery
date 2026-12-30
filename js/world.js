@@ -1,4 +1,4 @@
-// 블록으로 만든 3D 전시관 세상. 광장에는 주제별 블록 집, 안에는 작품이 걸린 블록 벽이 있습니다.
+// 3D 전시관 세상. 광장에는 주제별 블록 집, 안에는 진짜 미술관 같은 전시실이 있습니다.
 // 모양과 질감은 모두 여기서 직접 그립니다.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -7,6 +7,7 @@ const JUMP = 8, GRAVITY = 22; // 한 번 뛰면 블록 약 1.4칸 높이
 const FRAMES = { wood: '#8b5a2b', gold: '#d4a017', sky: '#4aa3df', pink: '#e86a92', leaf: '#4f9d69', night: '#2f2a4a' };
 export const frameColor = (k) => FRAMES[k] || FRAMES.wood;
 export const frameKeys = Object.keys(FRAMES);
+const HALL_FONT = '"Noto Sans KR", "Malgun Gothic", sans-serif'; // 미술관 설명글 같은 고딕
 
 // 캐릭터: [털색, 코·입 주변색, 귀 모양]
 const LOOKS = {
@@ -77,9 +78,9 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
   }
 
   // 글씨는 그림으로 그려서 붙입니다(사용자가 쓴 글도 그림이라 안전합니다).
-  function label(str, { size = 0.6, color = '#2d2a26', bg = '#ffffffee' } = {}) {
-    const material = keep(`l:${str}:${color}:${bg}`, () => {
-      const font = '48px "Jua", "Malgun Gothic", sans-serif';
+  function label(str, { size = 0.6, color = '#2d2a26', bg = '#ffffffee', gallery = false } = {}) {
+    const material = keep(`l:${str}:${color}:${bg}:${gallery}`, () => {
+      const font = gallery ? `bold 42px ${HALL_FONT}` : '48px "Jua", "Malgun Gothic", sans-serif';
       const probe = document.createElement('canvas').getContext('2d');
       probe.font = font;
       const w = Math.ceil(probe.measureText(str).width) + 40;
@@ -132,6 +133,115 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     g.userData = { body, legs, arms, face, say: '', bubble: null };
     return g;
   }
+  // ── 사람 (전시실 관람객) ─────────────────────────
+  const shapes = {
+    head: new THREE.SphereGeometry(0.27, 24, 18),
+    hair: new THREE.SphereGeometry(0.29, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    bun: new THREE.SphereGeometry(0.13, 16, 12),
+    eye: new THREE.SphereGeometry(0.028, 10, 8),
+    torso: new THREE.CapsuleGeometry(0.25, 0.36, 6, 16),
+    leg: new THREE.CapsuleGeometry(0.095, 0.52, 4, 10),
+    arm: new THREE.CapsuleGeometry(0.072, 0.48, 4, 10),
+    shoe: new THREE.SphereGeometry(0.11, 12, 8),
+    skirt: new THREE.CylinderGeometry(0.24, 0.38, 0.36, 18),
+  };
+  const hash = (str) => [...String(str)].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) % 100003, 17);
+  const pick = (list, n) => list[n % list.length];
+  function part(parent, shape, color, x, y, z) {
+    const m = new THREE.Mesh(shapes[shape], mat(color));
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+  function makePerson(face, name, { tag = true, adult = face === '🧑‍🏫' } = {}) {
+    const n = hash(name + face), g = new THREE.Group(), body = new THREE.Group();
+    g.add(body);
+    const skin = pick(['#f4cfae', '#eebf98', '#f7d8bd', '#dfa97f'], n);
+    const hair = pick(['#2b1d16', '#3d2a1e', '#17151a', '#5a3b25'], n >> 2);
+    const shirt = pick(['#e0574f', '#3f7fbf', '#f2b134', '#4f9d69', '#8e6cc0', '#e98ab0', '#f3f0ea', '#35495e', '#e8752f'], n >> 4);
+    const pants = pick(['#2f3b55', '#4a4a4e', '#6b7f99', '#c2a878'], n >> 6);
+    const style = (n >> 3) % 3; // 0 짧은 머리, 1 단발(치마), 2 묶은 머리
+    const limb = (shape, color, x, y, down) => {
+      const joint = new THREE.Group();
+      joint.position.set(x, y, 0);
+      part(joint, shape, color, 0, -down, 0);
+      body.add(joint);
+      return joint;
+    };
+    const legs = [-0.13, 0.13].map((x) => {
+      const joint = limb('leg', style === 1 ? skin : pants, x, 0.74, 0.36);
+      part(joint, 'shoe', '#3a2f2a', 0, -0.69, 0.05).scale.set(1, 0.6, 1.5);
+      return joint;
+    });
+    part(body, 'torso', shirt, 0, 1.12, 0).scale.set(1.05, 1, 0.75);
+    if (style === 1) part(body, 'skirt', pants, 0, 0.77, 0).scale.z = 0.75;
+    const arms = [-0.34, 0.34].map((x) => {
+      const joint = limb('arm', shirt, x, 1.37, 0.27);
+      joint.rotation.z = x < 0 ? -0.09 : 0.09;
+      part(joint, 'eye', skin, 0, -0.6, 0).scale.setScalar(2.6); // 손
+      return joint;
+    });
+    part(body, 'head', skin, 0, 1.73, 0);
+    part(body, 'hair', hair, 0, 1.75, -0.02).rotation.x = -0.35;
+    if (style === 1) part(body, 'head', hair, 0, 1.67, -0.09).scale.set(1.1, 1.05, 0.85);
+    if (style === 2) part(body, 'bun', hair, 0, 1.82, -0.29);
+    for (const x of [-0.09, 0.09]) part(body, 'eye', '#2b211d', x, 1.73, 0.255);
+    body.scale.setScalar(adult ? 1.15 : 1);
+    if (tag) {
+      const t = label(name, { size: 0.32, gallery: true });
+      t.position.y = adult ? 2.55 : 2.3;
+      g.add(t);
+    }
+    g.userData = { body, legs, arms, face, say: '', bubble: null, person: true };
+    return g;
+  }
+  const figure = (inHall, face, name) => (inHall ? makePerson(face, name) : makeAvatar(face, name));
+
+  // 둘러보는 관람객: 몇 사람은 작품 앞에 서 있고, 몇 사람은 천천히 옮겨 다닙니다.
+  let crowd = null, crowdKey = '', visitors = [];
+  function gather(viewpoints) {
+    const next = hall ? JSON.stringify([hall, viewpoints]) : '';
+    if (next === crowdKey) return;
+    crowdKey = next;
+    if (crowd) scene.remove(crowd);
+    crowd = null;
+    visitors = [];
+    if (!hall || !viewpoints.length) return;
+    crowd = new THREE.Group();
+    scene.add(crowd);
+    const count = Math.min(6, Math.max(3, viewpoints.length));
+    for (let i = 0; i < count; i++) {
+      const spot = viewpoints[(i * 2 + 1) % viewpoints.length];
+      const model = makePerson(`👤${i}`, `관람객${i * 7 + 3}`, { tag: false, adult: i % 3 === 0 });
+      const at = { x: spot.x + ((i % 2) - 0.5) * 0.9, z: spot.z + ((i % 3) - 1) * 0.3 };
+      model.position.set(at.x, 0, at.z);
+      model.rotation.y = spot.ry + Math.PI;
+      crowd.add(model);
+      visitors.push({ model, goal: null, look: spot.ry + Math.PI, walker: i % 2 === 0, wait: 3 + i * 1.7, spots: viewpoints, n: i });
+    }
+  }
+  function stroll(dt, t) {
+    for (const v of visitors) {
+      let moving = false;
+      if (v.walker && !v.goal && (v.wait -= dt) <= 0) {
+        v.n += 3;
+        const s = v.spots[v.n % v.spots.length];
+        v.goal = { x: s.x + (Math.random() - 0.5), z: s.z + (Math.random() - 0.5) * 0.6, ry: s.ry + Math.PI };
+      }
+      if (v.goal) {
+        const gx = v.goal.x - v.model.position.x, gz = v.goal.z - v.model.position.z, d = Math.hypot(gx, gz);
+        if (d < 0.1) { v.look = v.goal.ry; v.goal = null; v.wait = 5 + Math.random() * 7; }
+        else {
+          const k = Math.min(d, 1.3 * dt) / d;
+          v.model.position.x += gx * k; v.model.position.z += gz * k;
+          v.model.rotation.y = Math.atan2(gx, gz);
+          moving = true;
+        }
+      } else v.model.rotation.y = v.look;
+      animate(v.model, moving, t * 0.6, '');
+    }
+  }
+
   function animate(g, moving, t, say) {
     const swing = moving ? Math.sin(t / 90) * 0.6 : 0;
     g.userData.legs.forEach((m, i) => { m.rotation.x = i ? -swing : swing; });
@@ -139,8 +249,8 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     if (say !== g.userData.say) {
       g.userData.say = say;
       if (g.userData.bubble) g.remove(g.userData.bubble);
-      g.userData.bubble = say ? label(say, { size: 0.55 }) : null;
-      if (say) { g.userData.bubble.position.y = 3.25; g.add(g.userData.bubble); }
+      g.userData.bubble = say ? label(say, { size: g.userData.person ? 0.45 : 0.55, gallery: g.userData.person }) : null;
+      if (say) { g.userData.bubble.position.y = g.userData.person ? 2.9 : 3.25; g.add(g.userData.bubble); }
     }
   }
 
@@ -201,15 +311,95 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     spots.push(spot);
   }
 
-  const loader = new THREE.TextureLoader();
-  function picture(g, work, x, y, z, spot) {
-    const holder = new THREE.Mesh(plane, keep('p:blank', () => new THREE.MeshBasicMaterial({ color: '#eeeeee' })));
-    holder.position.set(x, y, z);
-    holder.scale.set(2.6, 2, 1);
-    holder.userData.spot = spot;
+  // ── 미술관 전시실 ──────────────────────────────
+  // 흰 벽, 짙은 회색 타일 바닥, 천장 레일 조명, 벽에 붙은 검정 글씨 설명.
+  const flat = (color, opts = {}) => keep(`f:${color}:${JSON.stringify(opts)}`, () => new THREE.MeshBasicMaterial({ color, ...opts }));
+  const lampShape = new THREE.CylinderGeometry(0.2, 0.2, 0.55, 16);
+  function panel(g, material, x, y, z, w, h, rx = 0, ry = 0) {
+    const m = new THREE.Mesh(plane, material);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, 1);
+    m.rotation.set(rx, ry, 0, 'YXZ');
+    g.add(m);
+    return m;
+  }
+  const tiles = (rx, ry) => keep(`floor:${rx}x${ry}`, () => {
+    const map = canvasTexture(256, 256, (c) => {
+      let seed = 11;
+      const rnd = () => (seed = (seed * 75 + 74) % 65537) / 65537;
+      c.fillStyle = '#55575a'; c.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2600; i++) {
+        c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)';
+        c.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 5);
+      }
+      c.strokeStyle = '#3d3f42'; c.lineWidth = 3; c.strokeRect(0, 0, 256, 256);
+    });
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(rx, ry);
+    return new THREE.MeshBasicMaterial({ map });
+  });
+  const glow = () => keep('glow', () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTexture(128, 128, (c) => {
+    const r = c.createRadialGradient(64, 50, 4, 64, 64, 64);
+    r.addColorStop(0, 'rgba(255,253,246,.95)'); r.addColorStop(1, 'rgba(255,253,246,0)');
+    c.fillStyle = r; c.fillRect(0, 0, 128, 128);
+  }) }));
+
+  // 벽에 직접 붙인 것 같은 검정 글씨. lines: [글, 글자 크기, 굵게, 색]
+  function wallText(g, lines, width, height, x, y, z) {
+    const material = keep(`c:${width}x${height}:${JSON.stringify(lines)}`, () => {
+      const paint = (c, cw, ch) => {
+        c.clearRect(0, 0, cw, ch);
+        let top = 4;
+        c.textBaseline = 'top';
+        for (const [str, size, bold, color = '#141414'] of lines) {
+          c.font = `${bold ? '900 ' : '400 '}${size}px ${HALL_FONT}`;
+          c.fillStyle = color;
+          for (const paragraph of String(str).split('\n')) {
+            let row = '';
+            for (const letter of paragraph) {
+              if (row && c.measureText(row + letter).width > cw - 8) {
+                if (top < ch - size) c.fillText(row, 4, top);
+                top += size * 1.4; row = letter.trimStart();
+              } else row += letter;
+            }
+            if (top < ch - size) c.fillText(row, 4, top);
+            top += size * 1.4;
+          }
+          top += size * 0.45;
+        }
+      };
+      const map = canvasTexture(Math.round(width * 256), Math.round(height * 256), paint);
+      // 글꼴이 늦게 도착하면 같은 자리에 다시 그립니다.
+      const all = lines.map((l) => String(l[0])).join('');
+      Promise.all(['400', '900'].map((weight) => document.fonts.load(`${weight} 32px "Noto Sans KR"`, all))).then(() => {
+        paint(map.image.getContext('2d'), map.image.width, map.image.height);
+        map.needsUpdate = true;
+      }).catch(() => {});
+      return new THREE.MeshBasicMaterial({ transparent: true, map });
+    });
+    return panel(g, material, x, y, z, width, height);
+  }
+
+  // 천장 조명 하나: 흰 원통이 벽 쪽으로 기울어 빛을 비춥니다.
+  function lamp(g, x, z, ry) {
+    const holder = new THREE.Group();
+    holder.position.set(x, 5.55, z);
+    holder.rotation.y = ry;
+    block(holder, flat('#d9d9d6'), 0, 0.25, 0, 0.08, 0.4, 0.08);
+    const body = new THREE.Mesh(lampShape, flat('#f6f6f3'));
+    body.rotation.x = 0.7;
+    const light = new THREE.Mesh(lampShape, flat('#fffbe0'));
+    light.scale.set(0.82, 0.05, 0.82);
+    light.position.y = -0.29;
+    body.add(light);
+    holder.add(body);
     g.add(holder);
+  }
+
+  const loader = new THREE.TextureLoader();
+  function entryFor(work) {
     const src = urlOf(work.image);
-    const entry = keep(`i:${src}`, () => {
+    return keep(`i:${src}`, () => {
       const material = new THREE.MeshBasicMaterial({ color: '#ffffff' });
       const ready = new Promise((res) => loader.load(src, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
@@ -218,12 +408,160 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       }, undefined, () => res(null)));
       return { material, ready };
     });
+  }
+  // 액자: 그림 비율에 맞춰 얇은 틀과 바탕을 둘러 줍니다.
+  function picture(g, work, spot) {
+    const part = (material, z, depth) => block(g, material, -0.85, 2.45, z, 1, 1, depth, spot);
+    const frame = part(flat(frameColor(work.deco?.frame)), 0.06, 0.12);
+    const mount = part(flat(work.deco?.mat || '#ffffff'), 0.08, 0.12);
+    const art = part(flat('#eeeeee'), 0.15, 0.02);
+    const fit = (w, h) => {
+      frame.scale.set(w + 0.46, h + 0.46, 0.12);
+      mount.scale.set(w + 0.3, h + 0.3, 0.12);
+      art.scale.set(w, h, 0.02);
+    };
+    fit(2.8, 2.1);
+    const entry = entryFor(work);
     entry.ready.then((im) => {
       if (!im) return;
-      const k = Math.min(2.7 / im.width, 2.1 / im.height);
-      holder.material = entry.material;
-      holder.scale.set(im.width * k, im.height * k, 1);
+      const k = Math.min(2.9 / im.width, 2.4 / im.height);
+      art.material = entry.material;
+      fit(im.width * k, im.height * k);
     });
+  }
+
+  function museum(g, theme) {
+    const all = data.works.filter((w) => w.hall === hall);
+    const works = all.filter((w) => !w.deco?.stand); // 벽에 거는 작품
+    const stands = all.filter((w) => w.deco?.stand); // 좌대에 올리는 입체 작품
+    const BACK = 3, GAP = 6, front = 8, half = 10;
+    const rest = Math.max(0, works.length - BACK);
+    const leftCount = Math.ceil(rest / 2), rightCount = rest - leftCount;
+    const depth = Math.max(20, 9 + Math.max(leftCount, rightCount + 1) * GAP, 14 + Math.ceil(stands.length / 3) * 4.5);
+    const back = front - depth, mid = (front + back) / 2;
+    bounds = { x: half - 0.8, z0: back + 0.8, z1: front };
+    scene.background = new THREE.Color('#b9b9b6');
+    scene.fog = null;
+
+    panel(g, tiles(Math.round(half), Math.round((depth + 8) / 2)), 0, 0, mid + 4, half * 2, depth + 8, -Math.PI / 2);
+    // 벽과 천장은 안쪽에서만 보여서, 뒤에서 따라오는 화면을 가리지 않습니다.
+    panel(g, flat('#e6e6e3'), 0, 3, back, half * 2, 6);
+    panel(g, flat('#dcdcd9'), -half, 3, mid, depth, 6, 0, Math.PI / 2);
+    panel(g, flat('#dfdfdc'), half, 3, mid, depth, 6, 0, -Math.PI / 2);
+    panel(g, flat('#cbcbc8'), 0, 6, mid, half * 2, depth, Math.PI / 2);
+    for (const [x, ry, w] of [[0, 0, half * 2]]) panel(g, flat('#a9a9a6'), x, 0.07, back + 0.01, w, 0.14, 0, ry);
+    for (const s of [-1, 1]) {
+      panel(g, flat('#a9a9a6'), s * (half - 0.01), 0.07, mid, depth, 0.14, 0, -s * Math.PI / 2);
+      block(g, flat('#8d8d8a'), s * (half - 2.6), 5.95, mid, 0.14, 0.08, depth);
+    }
+    block(g, flat('#8d8d8a'), 0, 5.95, back + 2.6, half * 2 - 5.2, 0.08, 0.14);
+    for (let z = back + 6; z < front; z += 6) block(g, flat('#8d8d8a'), 0, 5.96, z, half * 2 - 5.2, 0.06, 0.08);
+    block(g, flat('#dededb'), 0, 5.72, back + 7.5, half * 2, 0.56, 0.6); // 천장 보
+    for (const x of [-5.6, 0, 5.6]) lamp(g, x, back + 2.6, 0);
+    for (let z = back + 4.5; z < front; z += GAP) { lamp(g, -half + 2.6, z, Math.PI / 2); lamp(g, half - 2.6, z, -Math.PI / 2); }
+
+    // 작품 자리: 뒷벽 3점 → 양쪽 벽을 번갈아
+    const places = [];
+    works.forEach((w, i) => {
+      if (i < BACK) places.push({ x: (i - 1) * 5.9, z: back + 0.02, ry: 0 });
+      else {
+        const j = i - BACK, left = j % 2 === 0, n = Math.floor(j / 2);
+        places.push({ x: (left ? -1 : 1) * (half - 0.02), z: back + 4.2 + n * GAP, ry: left ? Math.PI / 2 : -Math.PI / 2 });
+      }
+    });
+    works.forEach((w, i) => {
+      const p = places[i], nx = Math.sin(p.ry), nz = Math.cos(p.ry); // 벽에서 방 안쪽을 향하는 방향
+      const at = (side, out) => ({ x: p.x + nz * side + nx * out, z: p.z - nx * side + nz * out });
+      const spot = { kind: 'work', id: w.id, ry: p.ry, ...at(0, 2.5) };
+      const wall = new THREE.Group();
+      wall.position.set(p.x, 0, p.z);
+      wall.rotation.y = p.ry;
+      g.add(wall);
+      panel(wall, glow(), -0.85, 2.7, 0.01, 5, 5);
+      picture(wall, w, spot);
+      const card = wallText(wall, [
+        [short(w.title, 24), 46, true],
+        [w.author, 32, false, '#333333'],
+        [short(w.description || '', 90), 28, false, '#222222'],
+        [w.approved ? `❤️ ${hearts(w)}   💬 ${w.comments.length}` : '선생님 확인을 기다리는 중', 28, false, '#444444'],
+      ], 1.7, 2.3, 1.85, 2.1, 0.03);
+      card.userData.spot = spot;
+      if (w.deco?.sticker) {
+        const st = label(w.deco.sticker, { size: 0.6, bg: '#ffffff00' });
+        st.position.set(0.55, 3.75, 0.3);
+        wall.add(st);
+      }
+      // 작품 앞 안전선
+      for (const side of [-2.4, 0.7]) {
+        block(wall, flat('#9aa0a6'), side, 0.45, 1.25, 0.07, 0.9, 0.07);
+        block(wall, flat('#7d838a'), side, 0.03, 1.25, 0.34, 0.06, 0.34);
+      }
+      block(wall, flat('#b7bcc2'), -0.85, 0.85, 1.25, 3.1, 0.025, 0.025);
+      spots.push(spot);
+    });
+
+    // 옆벽의 큰 소개글
+    const intro = new THREE.Group();
+    intro.position.set(half - 0.03, 0, back + 4.2 + rightCount * GAP);
+    intro.rotation.y = -Math.PI / 2;
+    g.add(intro);
+    wallText(intro, [
+      [data.room.title || '', 34, false, '#333333'],
+      [theme.name, 110, true],
+      [theme.desc?.trim() || '천천히 걸으며 친구들의 작품을 감상해 보세요.\n마음에 드는 작품에는 하트와 따뜻한 한마디를 남겨요.', 34, false, '#222222'],
+    ], 4.6, 3.4, 0, 2.7, 0);
+    block(intro, flat(theme.color), -1.7, 4.55, 0.01, 1.2, 0.09, 0.02);
+
+    // 방 가운데의 흰 좌대: 입체 작품 사진을 세워 놓습니다.
+    stands.forEach((w, i) => {
+      const x = (i % 3 - 1) * 4.2, z = back + 6.5 + Math.floor(i / 3) * 4.5;
+      const spot = { kind: 'work', id: w.id, ry: 0, x, z: z + 2 };
+      const stand = new THREE.Group();
+      stand.position.set(x, 0, z);
+      g.add(stand);
+      block(stand, flat('#d2d2cf'), 0, 0.6, 0, 1.5, 1.2, 1.2, spot); // 옆면
+      block(stand, flat('#f4f4f1'), 0, 1.22, 0, 1.52, 0.05, 1.22, spot); // 윗면
+      block(stand, flat('#e9e9e6'), 0, 0.6, 0.6, 1.5, 1.2, 0.02, spot); // 앞면
+      block(stand, flat(frameColor(w.deco?.frame)), 0, 1.3, 0, 1.1, 0.1, 0.45, spot); // 받침
+      const art = block(stand, flat('#eeeeee'), 0, 2.05, 0, 1.4, 1.4, 0.08, spot);
+      entryFor(w).ready.then((im) => {
+        if (!im) return;
+        const k = Math.min(1.7 / im.width, 1.7 / im.height);
+        art.material = entryFor(w).material;
+        art.scale.set(im.width * k, im.height * k, 0.08);
+        art.position.y = 1.35 + (im.height * k) / 2;
+      });
+      const card = wallText(stand, [
+        [short(w.title, 14), 40, true],
+        [w.author, 28, false, '#333333'],
+        [w.approved ? `❤️ ${hearts(w)}  💬 ${w.comments.length}` : '선생님 확인 중', 26, false, '#444444'],
+      ], 1.35, 0.75, 0, 0.65, 0.62);
+      card.userData.spot = spot;
+      if (w.deco?.sticker) {
+        const st = label(w.deco.sticker, { size: 0.5, bg: '#ffffff00' });
+        st.position.set(0.75, 3.1, 0.1);
+        stand.add(st);
+      }
+      spots.push(spot);
+    });
+
+    if (!all.length) wallText(g, [['아직 작품이 없어요.', 60, true], ['첫 작품을 걸어 보세요!', 44, false]], 3.6, 1.2, 0, 2.6, back + 0.04);
+
+    // 광장으로 나가는 문 (왼쪽 벽 앞쪽)
+    const exit = { kind: 'exit', x: -half + 1.2, z: front - 1.6 };
+    const door = new THREE.Group();
+    door.position.set(-half + 0.03, 0, front - 1.6);
+    door.rotation.y = Math.PI / 2;
+    g.add(door);
+    block(door, flat('#3a3c3f'), 0, 1.65, 0.02, 2.3, 3.3, 0.04, exit);
+    block(door, flat('#6d7074'), 0, 1.6, 0.05, 1.9, 3.1, 0.04, exit);
+    wallText(door, [['나가기 → 광장', 56, true]], 2.2, 0.4, 0, 3.6, 0.03);
+    spots.push(exit);
+    // 안전선 바깥, 설명판 쪽에 서서 감상합니다.
+    gather(places.map((p) => {
+      const nx = Math.sin(p.ry), nz = Math.cos(p.ry);
+      return { x: p.x + nz * 1.1 + nx * 2.2, z: p.z - nx * 1.1 + nz * 2.2, ry: p.ry };
+    }));
   }
 
   function build() {
@@ -233,7 +571,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     spots = [];
     solids = [];
     const theme = data.halls.find((h) => h.id === hall);
-    scene.background = new THREE.Color(theme ? '#cfe8ff' : '#8fccff');
+    scene.background = new THREE.Color('#8fccff');
     if (!theme) {
       const cols = Math.min(4, Math.max(1, data.halls.length));
       const rows = Math.ceil(data.halls.length / cols);
@@ -254,61 +592,14 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       star.position.set(bounds.x - 8 + 3 * 1.7, 7, 6);
       g.add(star);
       for (let i = 0; i < 8; i++) block(g, mat('#ffffff'), (i * 17) % 60 - 30, 14 + (i % 3), -20 - (i * 11) % 30, 6, 1, 3);
-    } else {
-      const works = data.works.filter((w) => w.hall === hall);
-      const cols = Math.max(3, Math.min(5, Math.ceil(Math.sqrt(works.length * 2))));
-      const rows = Math.max(1, Math.ceil(works.length / cols));
-      bounds = { x: cols * 2.75 + 2, z0: -(rows * 7) - 2, z1: 8 };
-      ground(g, '#c9995c', 'plank');
-      const depth = bounds.z1 - bounds.z0, mid = (bounds.z0 + bounds.z1) / 2, trim = mat(theme.color, 'brick');
-      const back = tiled(theme.color, 'brick', Math.round(bounds.x), 3);
-      block(g, back, 0, 2.5, bounds.z0 - 1.5, bounds.x * 2 + 4, 5, 1);
-      for (const s of [-1, 1]) {
-        block(g, tiled(theme.color, 'brick', Math.round(depth / 2), 1), s * (bounds.x + 1.5), 0.75, mid, 1, 1.5, depth + 2);
-        for (let z = bounds.z0; z <= bounds.z1; z += 6) { block(g, trim, s * (bounds.x + 1.5), 2.25, z, 1, 1.5, 1); block(g, mat('#ffd966'), s * (bounds.x + 1.5), 3.25, z, 0.5, 0.5, 0.5); }
-      }
-      works.forEach((w, i) => {
-        const x = (i % cols - (cols - 1) / 2) * 5.5, z = -3 - Math.floor(i / cols) * 7;
-        const spot = { kind: 'work', id: w.id, x, z: z + 2.2 };
-        const frame = mat(frameColor(w.deco?.frame), 'plank');
-        block(g, mat('#9a9a9a', 'brick'), x, 0.35, z, 4, 0.7, 1, spot);
-        block(g, mat(w.deco?.mat || '#ffffff'), x, 2.2, z, 3, 2.4, 0.3, spot);
-        block(g, frame, x, 3.6, z, 3.8, 0.4, 0.6, spot);
-        block(g, frame, x, 0.85, z, 3.8, 0.3, 0.6, spot);
-        for (const s of [-1.7, 1.7]) block(g, frame, x + s, 2.2, z, 0.4, 2.4, 0.6, spot);
-        picture(g, w, x, 2.2, z + 0.17, spot);
-        if (w.deco?.sticker) {
-          const st = label(w.deco.sticker, { size: 0.9, bg: '#ffffff00' });
-          st.position.set(x + 1.7, 3.8, z + 0.5);
-          g.add(st);
-        }
-        const title = label(short(w.title, 12), { size: 0.5 });
-        title.position.set(x, 4.3, z + 0.3);
-        const by = label(w.approved ? `${w.author} · ❤️${hearts(w)} 💬${w.comments.length}` : `${w.author} · 확인 기다리는 중`, { size: 0.36 });
-        by.position.set(x, 0.4, z + 0.8);
-        g.add(title, by);
-        spots.push(spot);
-      });
-      if (!works.length) {
-        const empty = label('아직 작품이 없어요. 첫 작품을 걸어 보세요!', { size: 0.8 });
-        empty.position.set(0, 3, -4);
-        g.add(empty);
-      }
-      const exit = { kind: 'exit', x: 0, z: bounds.z1 - 1 };
-      for (const s of [-1.3, 1.3]) block(g, mat('#5b4b8a', 'brick'), s, 1.5, bounds.z1, 0.6, 3, 0.6, exit);
-      block(g, mat('#5b4b8a', 'brick'), 0, 3.2, bounds.z1, 3.2, 0.5, 0.7, exit);
-      block(g, mat('#2b2118'), 0, 0.03, exit.z, 2, 0.06, 1.6, exit);
-      const sign = label('🚪 광장으로', { size: 0.6, color: '#ffffff', bg: '#5b4b8a' });
-      sign.position.set(0, 3.9, bounds.z1);
-      g.add(sign);
-      spots.push(exit);
-    }
+    } else museum(g, theme);
+    if (!theme) gather([]);
     scene.add(g);
   }
 
   // 화면에 보이는 것이 바뀌었을 때만 다시 만듭니다.
-  const describe = () => JSON.stringify([hall, data.halls, data.works.map((w) =>
-    [w.id, w.hall, w.title, w.author, w.approved, w.deco, w.image.length, w.comments.length, hearts(w)])]);
+  const describe = () => JSON.stringify([hall, data.room?.title, data.halls, data.works.map((w) =>
+    [w.id, w.hall, w.title, w.author, w.approved, w.deco, w.image.length, w.comments.length, hearts(w), w.description])]);
   function rebuild() {
     const next = describe();
     if (next === signature) return;
@@ -326,8 +617,10 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     yaw = 0;
     me.y = me.vy = 0;
     me.x = (Math.random() - 0.5) * 6; // 친구끼리 겹치지 않게
-    me.z = hall ? bounds.z1 - 3.5 : 3;
+    me.z = hall ? Math.min(bounds.z1 - 3.5, bounds.z0 + 9) : 3;
     look.set(me.x, 1.5, me.z);
+    dress();
+    mine.rotation.y = hall ? Math.PI : 0;
     onHall(hall);
     report();
   }
@@ -349,9 +642,10 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     if (!w || !h || (size.x === w && size.y === h)) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 66 : 50; // 세로 화면은 넓게
     camera.updateProjectionMatrix();
+    aspectFov = w < h ? 16 : 0; // 세로 화면은 넓게
   }
+  let aspectFov = 0;
 
   function step(t) {
     if (!alive) return;
@@ -417,15 +711,24 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       animate(p.model, far > 0.1, t, p.say || '');
     }
 
+    stroll(dt, t);
     resize();
     look.lerp(new THREE.Vector3(me.x, me.y + 1.5, me.z), Math.min(1, dt * 8));
     if (firstPerson) {
       camera.position.set(me.x, me.y + 1.75, me.z);
       camera.lookAt(me.x - Math.sin(yaw), me.y + 1.75, me.z - Math.cos(yaw));
+    } else if (hall) {
+      // 전시실 안: 천장 아래 눈높이에서 따라가고, 옆벽 밖으로 나가지 않습니다.
+      const cx = Math.max(-bounds.x, Math.min(bounds.x, look.x + Math.sin(yaw) * 7));
+      const cz = Math.max(bounds.z0, Math.min(bounds.z1 + 2, look.z + Math.cos(yaw) * 7));
+      camera.position.set(cx, look.y + 2.1, cz);
+      camera.lookAt(look.x, look.y + 0.7, look.z - 0.001);
     } else {
       camera.position.set(look.x + Math.sin(yaw) * 10, look.y + 6, look.z + Math.cos(yaw) * 10);
       camera.lookAt(look.x, look.y + 0.3, look.z - 0.001);
     }
+    const fov = (hall ? 58 : 50) + aspectFov;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     renderer.render(scene, camera);
     requestAnimationFrame(step);
   }
@@ -437,7 +740,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
   function tap(e) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(stage.children, false).find((h) => h.object.userData.spot);
+    const hit = ray.intersectObjects(stage.children, true).find((h) => h.object.userData.spot);
     const spot = hit?.object.userData.spot || null;
     const point = spot || ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
     if (!point) return;
@@ -470,8 +773,8 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
 
   function dress() {
     if (mine) scene.remove(mine);
-    mine = makeAvatar(me.face, me.name);
-    mine.position.set(me.x, 0, me.z);
+    mine = figure(hall, me.face, me.name);
+    mine.position.set(me.x, me.y, me.z);
     scene.add(mine);
   }
 
@@ -484,9 +787,9 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       me.name = name; me.face = face;
       dress();
       // 글꼴이 늦게 오면 글씨를 다시 그립니다.
-      document.fonts?.load('48px Jua').then(() => {
+      document.fonts?.load('48px Jua', '선생님 관').then(() => {
         if (!alive) return;
-        for (const key of [...cache.keys()]) if (key.startsWith('l:')) cache.delete(key);
+        for (const key of [...cache.keys()]) if (key.startsWith('l:') || key.startsWith('c:')) cache.delete(key);
         signature = ''; rebuild(); dress();
       }).catch(() => {});
       enter(null);
@@ -498,9 +801,9 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
     say(msg) { me.say = msg; me.sayUntil = performance.now() + 4000; report(); },
     peer(p) {
       let known = peers.get(p.id);
-      if (!known || known.model.userData.face !== p.face) {
+      if (!known || known.model.userData.face !== p.face || !!known.model.userData.person !== !!p.hall) {
         if (known) scene.remove(known.model);
-        known = { model: makeAvatar(p.face, String(p.name).slice(0, 12)) };
+        known = { model: figure(p.hall, p.face, String(p.name).slice(0, 12)) };
         known.model.position.set(p.x, 0, p.y);
         scene.add(known.model);
       }
@@ -513,10 +816,11 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
       enter(w.hall);
       const s = spots.find((x) => x.id === id);
       if (!s) return;
-      me.x = s.x; me.z = s.z + 1;
+      me.x = s.x; me.z = s.z;
       me.y = me.vy = 0;
+      yaw = s.ry; // 작품이 정면에 보이게
       look.set(me.x, 1.5, me.z);
-      mine.rotation.y = Math.PI;
+      mine.rotation.y = s.ry + Math.PI;
       report();
     },
     stop() {
@@ -526,7 +830,7 @@ export function createWorld(canvas, { urlOf, onOpenWork, onHall, onMove }) {
         const m = v.material || v;
         m.map?.dispose(); m.dispose?.();
       }
-      cube.dispose(); plane.dispose(); renderer.dispose();
+      cube.dispose(); plane.dispose(); lampShape.dispose(); Object.values(shapes).forEach((s) => s.dispose()); renderer.dispose();
     },
   };
 }

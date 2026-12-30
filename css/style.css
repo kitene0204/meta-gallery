@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
-body { font-family: "Jua", "Malgun Gothic", sans-serif; color: #2d2a26; background: #fdf3e1; }
+body { font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; color: #2d2a26; background: #fdf3e1; }
 button, input, textarea, select { font: inherit; }
 button { border: 0; border-radius: 14px; padding: 9px 14px; background: #fff; color: inherit; cursor: pointer; box-shadow: 0 2px 0 #0002; }
 button.big, button.main { background: #5b4b8a; color: #fff; }

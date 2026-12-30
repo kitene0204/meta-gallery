@@ -84,7 +84,7 @@ async function enter(t) {
   world = createWorld($('#world'), {
     urlOf: api.url,
     onOpenWork: showWork,
-    onHall: (id) => { $('#place').textContent = data.room.halls.find((x) => x.id === id)?.name || '광장'; },
+    onHall: (id) => { $('#btnLobby').hidden = !id; $('#place').textContent = data.room.halls.find((x) => x.id === id)?.name || '광장'; },
     onMove: (s) => net?.move(s),
   });
   apply();
@@ -97,7 +97,7 @@ function apply() {
   $('#title').textContent = data.room.title;
   $('#btnSettings').hidden = !data.me.teacher;
   $('#sayForm').hidden = data.room.settings.chat === false;
-  world.set({ halls: data.room.halls, works: data.works });
+  world.set({ room: data.room, halls: data.room.halls, works: data.works });
 }
 
 async function refresh() {
@@ -246,7 +246,7 @@ function choices(values, current, label, onPick, style) {
 function editWork(work) {
   if (!data.me.teacher && data.room.settings.upload === false) return toast('지금은 작품을 올리거나 고칠 수 없어요');
   const here = $('#place').textContent;
-  const deco = { frame: 'wood', mat: '#ffffff', sticker: '', ...(work?.deco || {}) };
+  const deco = { frame: 'wood', mat: '#ffffff', sticker: '', stand: false, ...(work?.deco || {}) };
   let blob = null, preview = work ? api.url(work.image) : '';
   const previewBox = h('div');
   const redraw = () => previewBox.replaceChildren(preview ? framed(preview, deco) : '');
@@ -278,6 +278,8 @@ function editWork(work) {
       h('label', {}, '어느 전시관에 걸까요?', hall),
       h('label', {}, '작품 제목', title),
       h('label', {}, '작품 설명', desc),
+      h('p', {}, '어떻게 전시할까요?'),
+      choices([false, true], !!deco.stand, (v) => (v ? '🗿 좌대에 올리기 (만들기)' : '🖼️ 벽에 걸기 (그림)'), (v) => { deco.stand = v; }),
       h('p', {}, '액자 색'),
       choices(frameKeys, deco.frame, () => '', (v) => { deco.frame = v; redraw(); }, (v) => `background:${frameColor(v)};height:44px`),
       h('p', {}, '바탕 색'),
@@ -290,6 +292,7 @@ function editWork(work) {
 $('#btnUpload').onclick = () => editWork(null);
 // 누른 뒤 초점을 풀어야 스페이스바가 버튼을 다시 누르지 않습니다.
 $('#btnJump').onpointerdown = (e) => { e.preventDefault(); world?.jump(); };
+$('#btnLobby').onclick = (e) => { world?.goHall(null); e.currentTarget.blur(); };
 $('#btnView').onclick = (e) => { world?.view(); e.currentTarget.blur(); };
 addEventListener('click', (e) => { if (!$('#dlg').open) e.target.closest?.('header button')?.blur(); });
 
@@ -347,14 +350,15 @@ function showSettings() {
   let halls = data.room.halls.map((x) => ({ ...x }));
   const title = h('input', { value: data.room.title, maxLength: 40 });
   const hallBox = h('div');
-  const drawHalls = () => hallBox.replaceChildren(...halls.map((x, i) => h('div', { className: 'row' },
+  const drawHalls = () => hallBox.replaceChildren(...halls.map((x, i) => h('div', {}, h('div', { className: 'row' },
     h('input', { value: x.name, maxLength: 12, oninput: (e) => { x.name = e.target.value; } }),
     h('input', { type: 'color', value: x.color, oninput: (e) => { x.color = e.target.value; } }),
     h('button', { type: 'button', disabled: i === 0, onclick: () => { [halls[i - 1], halls[i]] = [halls[i], halls[i - 1]]; drawHalls(); } }, '▲'),
     h('button', { type: 'button', className: 'danger', onclick: () => {
       if (data.works.some((w) => w.hall === x.id)) return toast('작품이 있는 전시관은 지울 수 없어요');
       halls.splice(i, 1); drawHalls();
-    } }, '삭제'))));
+    } }, '삭제')),
+    h('textarea', { rows: 2, maxLength: 200, value: x.desc || '', placeholder: `${x.name} 소개글 (전시실 벽에 크게 붙어요)`, oninput: (e) => { x.desc = e.target.value; } }))));
   drawHalls();
 
   const check = (key, label) => h('label', { className: 'check' },
