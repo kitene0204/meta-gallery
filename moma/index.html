@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>우리 반 MoMA 미술관</title>
-<meta name="claude:search" content="뉴욕 현대미술관에서 모티브를 얻은 3D 가상 학급 미술관입니다. 중앙 홀과 10개 전시실을 걸어 다니거나 자동 관람으로 작품을 감상합니다. 흰 벽, 레일 조명, 마룻바닥, 눈 내리는 도시 야경이 보이는 통창으로 꾸몄습니다. 온라인 전시회, 버추얼 갤러리.">
+<meta name="claude:search" content="뉴욕 현대미술관에서 모티브를 얻은 3D 가상 학급 미술관입니다. 중앙 홀과 11개 전시실을 걸어 다니거나 자동 관람으로 작품을 감상합니다. 흰 벽, 레일 조명, 마룻바닥, 눈 내리는 도시 야경이 보이는 통창으로 꾸몄습니다. 온라인 전시회, 버추얼 갤러리.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
@@ -17,7 +17,7 @@ button:focus-visible{outline:2px solid #c8202a;outline-offset:-2px}
 #head{position:fixed;left:0;top:0;background:#fff;padding:12px 18px}
 #head h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 #head p{font-size:13px;color:#555}
-#map{position:fixed;right:0;top:0;background:#fff;padding:10px;display:grid;grid-template-columns:repeat(5,30px);gap:2px}
+#map{position:fixed;right:0;top:0;background:#fff;padding:10px;display:grid;grid-template-columns:repeat(6,30px);gap:2px}
 #map button{height:32px;background:#e9e9e9;font-size:11px;font-weight:700;position:relative}
 #map .hall{grid-column:1/-1;height:20px}
 #map button.on{background:#111;color:#fff}
@@ -91,7 +91,7 @@ button:focus-visible{outline:2px solid #c8202a;outline-offset:-2px}
 #panel .done{background:#e8f3e6;color:#2b6a2f;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-weight:700;font-size:14px}
 @media (max-width:640px){
   #head{left:8px;top:8px;padding:9px 14px}#head h1{font-size:17px}#head p{font-size:11px;max-width:150px}
-  #map{right:8px;top:8px;padding:7px;grid-template-columns:repeat(5,24px)}#map button{height:26px}
+  #map{right:8px;top:8px;padding:7px;grid-template-columns:repeat(6,24px)}#map button{height:26px}
   #up{align-items:flex-end;padding:0}#panel{width:100%;max-height:92%;border-radius:22px 22px 0 0}
   #hint{display:none}
 }
@@ -130,32 +130,37 @@ import * as crop from './crop.js';
    works : 작품 사진. 예) {src:"art/1-01.jpg", name:"홍길동"}
    비워 두면 연습용 그림이 걸립니다. */
 const ROOMS = [
-  {title:"글자 디자인",                    kind:"shape",    sculpt:"bubbles", works:[]},
-  {title:"아크릴 그림",                   kind:"season",    sculpt:"vase",    works:[]},
-  {title:"과자봉지 새로 그리기",             kind:"shape",    sculpt:"blocks",  works:[]},
-  {title:"타인이 보는 나 / 내가 보는 나",                     kind:"animal",  sculpt:"knot",    works:[]},
-  {title:"색과 모양",                     kind:"shape",   sculpt:"mobile",  works:[]},
-  {title:"계절",                         kind:"season",  sculpt:"rings",   works:[]},
-  {title:"바닷속",                       kind:"sea",     sculpt:"bubbles", works:[]},
-  {title:"밤하늘",                       kind:"night",   sculpt:"knot",    works:[]},
-  {title:"내 꿈",                        kind:"face",    sculpt:"blocks",  works:[]},
-  {title:"자유 작품",                     kind:"shape",   sculpt:"vase",    works:[]}
+  {title:"글자 디자인", kind:"shape", sculpt:"bubbles", works:[]},
+  {title:"아크릴 그림", kind:"season", sculpt:"vase", works:[]},
+  {title:"과자봉지 새로 그리기", kind:"shape", sculpt:"blocks", works:[]},
+  {title:"타인이 보는 나 / 내가 보는 나", kind:"face", sculpt:"knot", works:[]},
+  {title:"꽃병", kind:"vase", sculpt:"vase", works:[]},
+  {title:"김환기 화백 오마주", kind:"night", sculpt:"rings", works:[]},
+  {title:"담임 선생님 그리기", kind:"face", sculpt:"blocks", works:[]},
+  {title:"고래", kind:"sea", sculpt:"bubbles", works:[]},
+  {title:"착시 하트", kind:"shape", sculpt:"mobile", works:[]},
+  {title:"크리스마스", kind:"season", sculpt:"rings", works:[]},
+  {title:"달토끼", kind:"night", sculpt:"knot", works:[]}
 ];
 
 const CODE=(new URLSearchParams(location.search).get('code')||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
 const VIEWER='관람객';
+const OLD_NAMES=['글자 디자인','아크릴 그림','과자봉지 새로 그리기','타인이 보는 나 / 내가 보는 나','색과 모양','계절','바닷속','밤하늘','내 꿈','자유 작품'];
 let museum=null,loadError='';
 if(CODE){try{
   const k='moma_viewer_'+CODE;let t=localStorage.getItem(k),st=null;
   if(t)st=await api.call('mg_state',{p_token:t}).catch(()=>null);
   if(!st){t=(await api.call('mg_join',{p_code:CODE,p_name:VIEWER,p_pin:'0000'})).token;localStorage.setItem(k,t);st=await api.call('mg_state',{p_token:t})}
   museum=st;
-  ROOMS.forEach((r,i)=>{const h=st.room.halls.find(x=>x.id==='r'+i);if(h)r.title=h.name;
+  ROOMS.forEach((r,i)=>{const h=st.room.halls.find(x=>x.id==='r'+i);if(h&&h.name!==OLD_NAMES[i])r.title=h.name;
     r.works=st.works.filter(w=>w.hall==='r'+i&&w.approved).map(w=>({src:api.url(w.image),name:w.author==='선생님'?w.title:w.title+' · '+w.author}))});
   document.querySelector('#head h1').textContent=st.room.title;document.title=st.room.title;
 }catch(e){loadError=e.message}}
 
 const W=14, D=18, H=5.2, HZ=5, HH=7;
+const NN=Math.ceil(ROOMS.length/2), NS=ROOMS.length-NN;   // 위쪽, 아래쪽 전시실 수
+const colX=(north,c)=>(c-((north?NN:NS)-1)/2)*W;
+const colAt=(north,x)=>{const c=Math.round(x/W+((north?NN:NS)-1)/2);return c>=0&&c<(north?NN:NS)?c:-1};
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xd9d3d6);
@@ -350,7 +355,7 @@ const rooms=[],ceilings=[];
 const bubbleMats=[0xc9a8f0,0xf6b4dc,0xb4d4f8].map(c=>new THREE.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:.25,shininess:140,specular:0xffffff,transparent:true,opacity:.45,depthWrite:false}));
 const DOOR=5;
 ROOMS.forEach((info,i)=>{
-  const north=i<5,cx=(i%5-2)*W;
+  const north=i<NN,cx=colX(north,north?i:i-NN);
   const g=new THREE.Group();g.position.set(north?cx:-cx,0,north?-HZ:HZ);
   const holder=new THREE.Group();if(!north)holder.rotation.y=Math.PI;holder.add(g);
   g.position.z=-HZ;g.position.x=north?cx:-cx;
@@ -384,22 +389,24 @@ ROOMS.forEach((info,i)=>{
 
 /* ---------- 중앙 홀 ---------- */
 const hall=new THREE.Group();scene.add(hall);
-const HL=W*5;
+const HL=W*NN;
 { const f=plane(HL,HZ*2,floorMat(HL/5,2),0,0,0,hall);f.rotation.x=-Math.PI/2;f.userData.floor=true;clickable.push(f);
   const wm=new THREE.MeshBasicMaterial({map:wallTex,side:THREE.DoubleSide});
   [-1,1].forEach(side=>{
-    for(let c=0;c<5;c++){const x=(c-2)*W,sw=(W-DOOR)/2,z=side*HZ;
+    const north=side<0,count=north?NN:NS,rest=(HL-count*W)/2;
+    if(rest>0)[-1,1].forEach(s=>plane(rest,H,wm,s*(HL-rest)/2,H/2,side*HZ,hall));
+    for(let c=0;c<count;c++){const x=colX(north,c),sw=(W-DOOR)/2,z=side*HZ;
       [-1,1].forEach(s=>plane(sw,H,wm,x+s*(DOOR+sw)/2,H/2,z,hall));
       plane(DOOR,H-3.6,wm,x,3.6+(H-3.6)/2,z,hall);
       [-1,1].forEach(s=>box(.14,3.6,.3,black,x+s*DOOR/2,1.8,z,hall));box(DOOR+.14,.14,.3,black,x,3.6,z,hall);
-      const n=side<0?c:5+(4-c);
+      const n=north?c:NN+c;
       const sign=cv(1024,160,q=>{q.fillStyle='#fff';q.fillRect(0,0,1024,160);q.fillStyle='#111';q.textAlign='center';q.textBaseline='middle';q.font='bold 62px "Malgun Gothic",sans-serif';q.fillText((n+1)+'  '+ROOMS[n].title,512,84,980)});
       const s=plane(3.6,.56,bas(0xffffff,{map:tex(sign)}),x,4.25,z-side*.03,hall);s.rotation.y=side<0?0:Math.PI;
     }
     plane(HL,HH-H,wm,0,H+(HH-H)/2,side*HZ,hall);
   });
   // 문 사이의 대형 작품
-  [-1,1].forEach(side=>[-1.5,-.5,.5,1.5].forEach(k=>{const g=new THREE.Group();g.position.set(k*W,2.6,side*(HZ-.03));g.rotation.y=side<0?0:Math.PI;hall.add(g);
+  [-1,1].forEach(side=>Array.from({length:(side<0?NN:NS)-1},(_,j)=>j-((side<0?NN:NS)-2)/2).forEach(k=>{const g=new THREE.Group();g.position.set(k*W,2.6,side*(HZ-.03));g.rotation.y=side<0?0:Math.PI;hall.add(g);
     box(2.9,3.55,.06,black,0,0,0,g);plane(2.75,3.4,bas(0xffffff,{map:tex(sample("shape"))}),0,0,.04,g)}));
   const ends=new THREE.Group();hall.add(ends);
   [-1,1].forEach(s=>{const e=new THREE.Group();e.position.x=s*HL/2;e.rotation.y=-s*Math.PI/2;ends.add(e);
@@ -487,12 +494,12 @@ const last=new THREE.Vector3();
 /* ---------- 이동 ---------- */
 let mode='room',current=0,yaw=0,pitch=0,walk=null,tour=null;
 const pos=new THREE.Vector3();
-const orbit={a:0,e:.95,r:82};
+const orbit={a:0,e:.95,r:96};
 function toWorld(i,x,y,z){const r=rooms[i];r.holder.updateMatrixWorld(true);return r.g.localToWorld(new THREE.Vector3(x,y,z))}
-function roomAt(p){if(Math.abs(p.z)<=HZ)return -1;const c=Math.round(p.x/W)+2;if(c<0||c>4)return -1;return p.z<0?c:5+(4-c)}
+function roomAt(p){if(Math.abs(p.z)<=HZ)return -1;const north=p.z<0,c=colAt(north,p.x);return c<0?-1:north?c:NN+c}
 function allowed(x,z){
   if(Math.abs(z)<HZ-.4)return Math.abs(x)<HL/2-.6;
-  const c=Math.round(x/W),dx=Math.abs(x-c*W);if(Math.abs(c)>2)return false;
+  const north=z<0,c=colAt(north,x);if(c<0)return false;const dx=Math.abs(x-colX(north,c));
   if(Math.abs(z)<HZ+.5)return dx<DOOR/2-.3;
   return dx<W/2-.6&&Math.abs(z)<HZ+D-.8;
 }
@@ -512,7 +519,7 @@ function go(m,i=0){
   setTimeout(()=>{
     mode=m;walk=null;pitch=0;
     if(m==='room'){current=i;pos.copy(toWorld(i,0,1.75,eyes?-1.1:-4));yaw=rooms[i].north?0:Math.PI}
-    else if(m==='hall'){pos.set(-29,1.75,0);yaw=-Math.PI/2}
+    else if(m==='hall'){pos.set(6-HL/2,1.75,0);yaw=-Math.PI/2}
     heading=yaw+Math.PI;camDist=3.4;show();label();f.style.opacity=0;
   },220);
 }
@@ -540,9 +547,9 @@ btn(bar,'tour','자동 관람',()=>{if(tour)stopTour();else startTour()});
 btn(bar,'eyes','눈높이로 보기',()=>{stopTour();eyes=!eyes;bar.querySelector('[data-k=eyes]').textContent=eyes?'캐릭터 보기':'눈높이로 보기'});
 btn(bar,'hall','중앙 홀',()=>{stopTour();go('hall')});
 ROOMS.forEach((r,i)=>btn(bar,'r'+i,(i+1)+' '+r.title,()=>{stopTour();go('room',i)}));
-for(let i=0;i<5;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
+for(let i=0;i<NN;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
 btn(map,'hall','',()=>{stopTour();go('hall')},'hall').setAttribute('aria-label','중앙 홀');
-for(let i=5;i<10;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
+for(let i=NN;i<ROOMS.length;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
 
 /* ---------- 작품 올리기 · 선생님 ---------- */
 const up=document.getElementById('up'),panel=document.getElementById('panel');
@@ -636,7 +643,11 @@ function teacherLogin(){
   form();if(saved)run(null,()=>teacher(saved));
 }
 async function teacher(token){
-  const st=await api.call('mg_state',{p_token:token});if(!st.me.teacher)throw new Error('선생님만 할 수 있어요');
+  let st=await api.call('mg_state',{p_token:token});if(!st.me.teacher)throw new Error('선생님만 할 수 있어요');
+  if(ROOMS.some((r,i)=>!st.room.halls.some(h=>h.id==='r'+i))){
+    await api.call('mg_save_settings',{p_token:token,p_title:st.room.title,p_halls:ROOMS.map((r,i)=>({id:'r'+i,name:r.title})),p_settings:st.room.settings,p_new_pw:''});
+    st=await api.call('mg_state',{p_token:token});changed=true;
+  }
   const set=st.room.settings,refresh=()=>teacher(token);
 
   // 1. 올리는 방식
@@ -728,7 +739,7 @@ canvas.addEventListener('pointerup',e=>{
   stopTour();
   if(artOf.has(hit.object))openArtwork(artOf.get(hit.object));else walk=new THREE.Vector3(hit.point.x,pos.y,hit.point.z);
 });
-canvas.addEventListener('wheel',e=>{if(mode==='over')orbit.r=Math.min(130,Math.max(30,orbit.r+e.deltaY*.05));else{stopTour();move(-e.deltaY*.006,0)}},{passive:true});
+canvas.addEventListener('wheel',e=>{if(mode==='over')orbit.r=Math.min(150,Math.max(30,orbit.r+e.deltaY*.05));else{stopTour();move(-e.deltaY*.006,0)}},{passive:true});
 addEventListener('keydown',e=>{
   if(up.classList.contains('show'))return;
   if(view.classList.contains('show')){if(e.key==='Escape')view.classList.remove('show');if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);return}
