@@ -95,6 +95,17 @@ button:focus-visible{outline:2px solid #c8202a;outline-offset:-2px}
   #up{align-items:flex-end;padding:0}#panel{width:100%;max-height:92%;border-radius:22px 22px 0 0}
   #hint{display:none}
 }
+#who{position:fixed;left:16px;top:104px;width:62px;height:62px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 8px 24px rgba(20,15,10,.2);padding:0;background:#e9dfe8}
+#who img{width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+#keys{position:fixed;left:16px;bottom:74px;background:rgba(251,250,247,.94);border-radius:999px;padding:9px 16px;font-size:12px;color:#555;box-shadow:0 6px 18px rgba(20,15,10,.12);pointer-events:none}
+#keys b{color:#111;margin:0 2px 0 8px}#keys b:first-child{margin-left:0}
+@media (pointer:coarse),(max-width:900px){#keys{display:none}}
+#panel .chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+#panel .chars button{padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#eeebe5;font-size:12px}
+#panel .chars button.on{border-color:var(--ink)}
+#panel .chars img{display:block;width:100%;height:auto}
+#panel .chars span{display:block;padding:6px 2px}
+@media (max-width:640px){#who{left:8px;top:78px;width:50px;height:50px}}
 </style>
 </head>
 <body>
@@ -103,6 +114,7 @@ button:focus-visible{outline:2px solid #c8202a;outline-offset:-2px}
 <div id="head"><h1>우리 반 미술관</h1><p id="sub">전시실을 준비하고 있습니다</p></div>
 <div id="map"></div>
 <div id="hint">끌어서 둘러보기 · 바닥을 눌러 이동 · 작품을 누르면 크게 보기</div>
+<div id="keys"><b>W A S D</b> 걷기 <b>Shift</b> 달리기 <b>Space</b> 점프 <b>마우스 끌기</b> 둘러보기</div>
 <div id="bar"></div>
 <div id="up" role="dialog" aria-modal="true"><div id="panel"></div></div>
 <div id="view" role="dialog" aria-modal="true">
@@ -172,8 +184,8 @@ const woodCv=cv(512,512,(g,w,h)=>{
     y+=len}}
 });
 function floorMat(rx,ry){const t=tex(woodCv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  return new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.9,depthWrite:false})}
-const wallTex=tex(cv(8,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#dcdbe0');gr.addColorStop(.3,'#f6f4f3');gr.addColorStop(1,'#e4e0dd');g.fillStyle=gr;g.fillRect(0,0,w,h)}));
+  return new THREE.MeshBasicMaterial({map:t,color:0xffc4c6,transparent:true,opacity:.9,depthWrite:false})}
+const wallTex=tex(cv(8,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#cdbcee');gr.addColorStop(.35,'#f3e6f6');gr.addColorStop(1,'#f6e2ea');g.fillStyle=gr;g.fillRect(0,0,w,h)}));
 const wallMat=new THREE.MeshBasicMaterial({map:wallTex});
 const glowMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:tex(cv(128,256,g=>{
   g.translate(64,0);g.scale(1,2.2);const gr=g.createRadialGradient(0,34,2,0,42,62);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,253,246,.65)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(-64,0,128,120)}))});
@@ -335,6 +347,7 @@ function trackRail(p,x,z0,len,y){
 
 /* ---------- 전시실 ---------- */
 const rooms=[],ceilings=[];
+const bubbleMats=[0xc9a8f0,0xf6b4dc,0xb4d4f8].map(c=>new THREE.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:.25,shininess:140,specular:0xffffff,transparent:true,opacity:.45,depthWrite:false}));
 const DOOR=5;
 ROOMS.forEach((info,i)=>{
   const north=i<5,cx=(i%5-2)*W;
@@ -349,6 +362,9 @@ ROOMS.forEach((info,i)=>{
   outside(shown,W,-D);
   windowWall(shown,W-.2,H,-D+.06,6);
   sculpture(info.sculpt,shown,-D+4.4);
+  // 벽에 떠 있는 비눗방울
+  for(let k=0;k<22;k++){const side=k%2?1:-1,r=.08+rnd()*.26;
+    mesh(new THREE.SphereGeometry(r,18,14),bubbleMats[k%3],side*(W/2-r-.1),3.5+rnd()*1.4,-1-rnd()*(D-2),shown)}
   const list=info.works.length||museum?info.works:Array(10).fill(null);
   const per=Math.ceil(list.length/2),gap=Math.min(2.35,(D-3)/per);
   list.forEach((w,k)=>{const left=k<per,n=left?k:k-per;
@@ -408,6 +424,66 @@ rooms.forEach(r=>{const n=260,a=new Float32Array(n*3);for(let k=0;k<n;k++)a.set(
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(a,3));
   r.g.add(new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.07})));flakes.push(geo)});
 
+/* ---------- 내 캐릭터 ---------- */
+const CHARS=[
+  {name:'6학년',      hair:0x2a1c18,style:'bob',  top:0x8fd6bd,pants:0x4a6f9c},
+  {name:'달토끼',     rabbit:true,                top:0xf4efe8,pants:0xf4efe8},
+  {name:'크림 점퍼',  hair:0x17120f,style:'bob',  top:0xf3ead6,pants:0x55514d},
+  {name:'분홍 모자',  hair:0xb87a48,style:'long', top:0x2fae93,pants:0x3d4166,hat:0xe8628a},
+  {name:'반짝이 셔츠',hair:0x1b1512,style:'short',top:0xb08a2e,pants:0x2e2a28},
+  {name:'검정 재킷',  hair:0x14100e,style:'long', top:0x2b3048,pants:0x222126},
+  {name:'하늘색 티셔츠',hair:0x1b1512,style:'short',top:0x8cc4ee,pants:0x2f4a70},
+  {name:'노란 티셔츠',hair:0x211713,style:'curly',top:0xf2a81e,pants:0x44506a,skin:0x9c6644},
+  {name:'초록 셔츠',  hair:0x9a6a3a,style:'short',top:0x3f6b50,pants:0x6b5a48},
+  {name:'빨간 티셔츠',hair:0x241612,style:'long', top:0xd8434e,pants:0x2b4570,skin:0xc98a62},
+  {name:'베이지 재킷',hair:0x14100e,style:'short',top:0xf0bc72,pants:0x3a3a42,skin:0x7d4f35},
+];
+function makeChar(c){
+  const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+  const top=lam(c.top),pants=lam(c.pants),skin=lam(c.rabbit?0xfbf7f2:(c.skin||0xf6cbab),{emissive:c.rabbit?0x333230:0x1d0f08}),hair=lam(c.hair||0x222222);
+  const ball=(r,m,x,y,z,sc,par=body)=>{const o=mesh(new THREE.SphereGeometry(r,24,18),m,x,y,z,par);if(sc)o.scale.set(...sc);return o};
+  const limb=(x,y,len,r,m)=>{const j=new THREE.Group();j.position.set(x,y,0);body.add(j);mesh(new THREE.CylinderGeometry(r,r*.85,len,12),m,0,-len/2,0,j);return j};
+  const legs=[-.1,.1].map(x=>{const j=limb(x,.52,.46,.075,pants);box(.14,.09,.24,lam(0xf4f3f1),0,-.47,.04,j);return j});
+  const torso=mesh(new THREE.CylinderGeometry(.16,.23,.48,18),top,0,.75,0,body);torso.scale.z=.75;
+  ball(.16,top,0,.98,0,[1.05,.6,.75]);
+  const arms=[-1,1].map(d=>{const j=limb(d*.22,.98,.4,.058,top);j.rotation.z=d*.17;ball(.055,skin,0,-.43,0,null,j);return j});
+  const HY=1.3;
+  ball(.28,skin,0,HY,0,[1,.96,.94]);
+  [-.1,.1].forEach(x=>{ball(.036,lam(0x2a1a14),x,HY-.01,.253,[1,1.25,.6]);ball(.011,bas(0xffffff),x+.012,HY+.012,.278);
+    ball(.045,lam(0xf29c98,{transparent:true,opacity:.7}),x*1.55,HY-.09,.222,[1,.6,.4])});
+  const mouth=mesh(new THREE.TorusGeometry(.038,.008,8,16,Math.PI),lam(0xb0504a),0,HY-.09,.262,body);mouth.rotation.z=Math.PI;
+  if(c.rabbit){
+    [-1,1].forEach(d=>{const e=new THREE.Group();e.position.set(d*.11,HY+.24,0);e.rotation.z=-d*.14;body.add(e);
+      ball(.075,skin,0,.2,0,[1,3,.6],e);ball(.045,lam(0xf4b6c2),0,.2,.035,[1,3.4,.4],e)});
+    const sc=mesh(new THREE.TorusGeometry(.14,.05,12,24),lam(0xf2b01e),0,1.04,0,body);sc.rotation.x=Math.PI/2;
+  }else{
+    // 머리: 위를 덮는 반구 + 뒤통수
+    const cap=mesh(new THREE.SphereGeometry(.3,28,18,0,Math.PI*2,0,Math.PI*.36),hair,0,HY+.005,-.005,body);cap.rotation.x=-.2;
+    mesh(new THREE.SphereGeometry(.3,28,18,Math.PI,Math.PI,0,Math.PI*(c.style==='short'?.6:.72)),hair,0,HY,0,body);
+    if(c.style==='long'){ball(.22,hair,0,HY-.22,-.13,[1.2,1.3,.65])}
+    if(c.style==='bob'){[-1,1].forEach(d=>ball(.11,hair,d*.23,HY-.08,-.02,[.8,1.5,1.1]))}
+    if(c.style==='curly'){for(let k=0;k<22;k++){const a=k*2.4,h=.14+(k%4)*.05;ball(.075,hair,Math.cos(a)*(.3-h*.55),HY+h+.02,Math.sin(a)*(.26-h*.5)-.04)}}
+    if(c.hat){const m=lam(c.hat);mesh(new THREE.CylinderGeometry(.43,.43,.035,32),m,0,HY+.2,0,body);mesh(new THREE.CylinderGeometry(.21,.27,.2,28),m,0,HY+.31,0,body)}
+  }
+  g.userData={legs,arms,body};return g;
+}
+// 고르기 화면에 쓰는 얼굴 그림
+let thumbs=null;
+function thumbnails(){
+  if(thumbs)return thumbs;
+  const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(160,200);
+  thumbs=CHARS.map(c=>{const sc=new THREE.Scene();sc.background=new THREE.Color(0xe9dfe8);
+    sc.add(new THREE.HemisphereLight(0xffffff,0x998877,1));const d=new THREE.DirectionalLight(0xffffff,.3);d.position.set(1,2,3);sc.add(d);
+    const o=makeChar(c);o.rotation.y=.15;sc.add(o);const cam=new THREE.PerspectiveCamera(30,.8,.1,20);cam.position.set(0,1.38,2.5);cam.lookAt(0,1.28,0);
+    r.render(sc,cam);return r.domElement.toDataURL()});
+  r.dispose();return thumbs;
+}
+let charIndex=Number(localStorage.getItem('moma_char')??-1);
+let me=makeChar(CHARS[charIndex]||CHARS[0]);scene.add(me);
+const myShadow=shadow(.9,.9,0,0,scene);
+let eyes=false,jumpY=0,jumpV=0,camDist=3.4,heading=Math.PI,stride=0;
+const last=new THREE.Vector3();
+
 /* ---------- 이동 ---------- */
 let mode='room',current=0,yaw=0,pitch=0,walk=null,tour=null;
 const pos=new THREE.Vector3();
@@ -435,9 +511,9 @@ function go(m,i=0){
   const f=document.getElementById('fade');f.style.opacity=1;
   setTimeout(()=>{
     mode=m;walk=null;pitch=0;
-    if(m==='room'){current=i;pos.copy(toWorld(i,0,1.75,-1.1));yaw=rooms[i].north?0:Math.PI}
+    if(m==='room'){current=i;pos.copy(toWorld(i,0,1.75,eyes?-1.1:-4));yaw=rooms[i].north?0:Math.PI}
     else if(m==='hall'){pos.set(-29,1.75,0);yaw=-Math.PI/2}
-    show();label();f.style.opacity=0;
+    heading=yaw+Math.PI;camDist=3.4;show();label();f.style.opacity=0;
   },220);
 }
 function stopTour(){if(tour){tour=null;label()}}
@@ -461,6 +537,7 @@ const bar=document.getElementById('bar'),map=document.getElementById('map');
 function btn(parent,key,text,fn,cls){const b=document.createElement('button');b.dataset.k=key;b.textContent=text;b.onclick=fn;if(cls)b.className=cls;parent.appendChild(b);return b}
 btn(bar,'over','건물 전체',()=>{stopTour();go('over')});
 btn(bar,'tour','자동 관람',()=>{if(tour)stopTour();else startTour()});
+btn(bar,'eyes','눈높이로 보기',()=>{stopTour();eyes=!eyes;bar.querySelector('[data-k=eyes]').textContent=eyes?'캐릭터 보기':'눈높이로 보기'});
 btn(bar,'hall','중앙 홀',()=>{stopTour();go('hall')});
 ROOMS.forEach((r,i)=>btn(bar,'r'+i,(i+1)+' '+r.title,()=>{stopTour();go('room',i)}));
 for(let i=0;i<5;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
@@ -614,7 +691,16 @@ async function teacher(token){
     el('h3',{textContent:'걸린 작품 '+works.length+'점'}),...works);
 }
 btn(document.body,'up','＋ 작품 올리기',()=>{stopTour();home()}).id='add';
-if(loadError)home();
+const who=btn(document.body,'who','',()=>{stopTour();chooser()});who.id='who';who.title='캐릭터 바꾸기';who.setAttribute('aria-label','캐릭터 바꾸기');
+function setChar(i){charIndex=i;localStorage.setItem('moma_char',i);scene.remove(me);me=makeChar(CHARS[i]);scene.add(me);
+  who.replaceChildren(el('img',{src:thumbnails()[i],alt:''}))}
+function chooser(){
+  const t=thumbnails();
+  screen('누구로 둘러볼까요?',el('div',{className:'chars'},CHARS.map((c,i)=>el('button',{type:'button',className:i===charIndex?'on':'',
+    onclick:()=>{setChar(i);closePanel()}},el('img',{src:t[i],alt:''}),el('span',{textContent:c.name})))));
+}
+who.replaceChildren(el('img',{src:thumbnails()[Math.max(0,charIndex)],alt:''}));
+if(loadError)home();else if(charIndex<0)chooser();
 
 /* ---------- 크게 보기 ---------- */
 const view=document.getElementById('view');let openArt=null;
@@ -646,6 +732,7 @@ canvas.addEventListener('wheel',e=>{if(mode==='over')orbit.r=Math.min(130,Math.m
 addEventListener('keydown',e=>{
   if(up.classList.contains('show'))return;
   if(view.classList.contains('show')){if(e.key==='Escape')view.classList.remove('show');if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);return}
+  if(e.code==='Space'){e.preventDefault();stopTour();if(!jumpY&&mode!=='over')jumpV=3.6}
   keys[e.code]=true;if(/^(Key[WASD]|Arrow)/.test(e.code)){stopTour();walk=null}});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -661,6 +748,15 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
   camera.fov=camera.aspect<1?82:65;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 const clock=new THREE.Clock();
+function animate(dt,visible){
+  me.visible=myShadow.visible=visible&&camDist>.7;
+  const dx=pos.x-last.x,dz=pos.z-last.z,d=Math.hypot(dx,dz);last.copy(pos);
+  if(d>.002&&d<1){const a=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(a-heading),Math.cos(a-heading))*Math.min(1,dt*12);stride+=d*5.5}
+  else stride+=(Math.round(stride/Math.PI)*Math.PI-stride)*Math.min(1,dt*10);
+  const k=Math.sin(stride)*.6,u=me.userData;
+  u.legs[0].rotation.x=k;u.legs[1].rotation.x=-k;u.arms[0].rotation.x=-k*.8;u.arms[1].rotation.x=k*.8;
+  me.position.set(pos.x,jumpY,pos.z);me.rotation.y=heading;myShadow.position.set(pos.x,.014,pos.z);
+}
 function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
@@ -679,14 +775,23 @@ function frame(){
     }else{
       const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
       yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*1.8;
-      if(f||s)move(f*dt*4,s*dt*4);
+      const run=keys.ShiftLeft||keys.ShiftRight?1.8:1;if(f||s)move(f*dt*3.6*run,s*dt*3.6*run);
       if(walk){const dx=walk.x-pos.x,dz=walk.z-pos.z,d=Math.hypot(dx,dz);
         if(d<.2)walk=null;else{const st=Math.min(d,dt*5)/d,bx=pos.x,bz=pos.z;
           if(allowed(pos.x+dx*st,pos.z))pos.x+=dx*st;if(allowed(pos.x,pos.z+dz*st))pos.z+=dz*st;
           if(Math.hypot(pos.x-bx,pos.z-bz)<.001)walk=null;else move(0,0)}}
     }
-    camera.position.copy(pos);camera.rotation.set(pitch,yaw,0);
+    if(jumpY||jumpV){jumpY=Math.max(0,jumpY+jumpV*dt);jumpV=jumpY?jumpV-11*dt:0}
+    const third=!eyes&&!tour;
+    if(third){
+      // 벽을 뚫지 않는 거리까지만 뒤로
+      let d=0;while(d<3.4&&allowed(pos.x+Math.sin(yaw)*(d+.2),pos.z+Math.cos(yaw)*(d+.2)))d+=.2;
+      camDist=d<camDist?d:camDist+(d-camDist)*Math.min(1,dt*5);
+      camera.position.set(pos.x+Math.sin(yaw)*camDist,2.45-pitch*1.6,pos.z+Math.cos(yaw)*camDist);
+      camera.rotation.set(pitch-.2-(3.4-camDist)*.06,yaw,0);
+    }else{camera.position.set(pos.x,pos.y+jumpY,pos.z);camera.rotation.set(pitch,yaw,0)}
   }
+  animate(dt,mode!=='over'&&!eyes&&!tour);
   renderer.render(scene,camera);
 }
 go('room',0);frame();
