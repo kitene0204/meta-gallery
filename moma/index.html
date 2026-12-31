@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>우리 반 MoMA 미술관</title>
+<meta name="claude:search" content="뉴욕 현대미술관에서 모티브를 얻은 3D 가상 학급 미술관입니다. 중앙 홀과 10개 전시실을 걸어 다니거나 자동 관람으로 작품을 감상합니다. 흰 벽, 레일 조명, 마룻바닥, 눈 내리는 도시 야경이 보이는 통창으로 꾸몄습니다. 온라인 전시회, 버추얼 갤러리.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#e9e6e2;font-family:"IBM Plex Sans KR","Malgun Gothic",sans-serif;color:#111}
+canvas#c{position:fixed;inset:0;display:block;touch-action:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+button:focus-visible{outline:2px solid #c8202a;outline-offset:-2px}
+#head{position:fixed;left:0;top:0;background:#fff;padding:12px 18px}
+#head h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+#head p{font-size:13px;color:#555}
+#map{position:fixed;right:0;top:0;background:#fff;padding:10px;display:grid;grid-template-columns:repeat(5,30px);gap:2px}
+#map button{height:32px;background:#e9e9e9;font-size:11px;font-weight:700;position:relative}
+#map .hall{grid-column:1/-1;height:20px}
+#map button.on{background:#111;color:#fff}
+#map button.on::after{content:"";position:absolute;left:50%;bottom:0;margin-left:-4px;border:4px solid transparent;border-bottom:7px solid #c8202a}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;overflow-x:auto;scrollbar-width:thin;padding-bottom:env(safe-area-inset-bottom)}
+#bar button{flex:none;padding:15px 14px 13px;font-size:14px;border-top:3px solid transparent;white-space:nowrap}
+#bar button.on{border-top-color:#111;font-weight:800}
+#view{position:fixed;inset:0;background:rgba(12,12,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#view.show{display:flex}
+#view img{max-width:92vw;max-height:74vh;background:#fff;padding:14px}
+#view p{color:#fff;font-size:15px;text-align:center}
+#view nav{display:flex;gap:10px}
+#view nav button{background:#fff;padding:9px 18px;font-size:14px;font-weight:700}
+#hint{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:rgba(17,17,17,.75);color:#fff;font-size:12px;padding:6px 12px;white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#fade{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#add{position:fixed;right:12px;bottom:64px;background:#111;color:#fff;font-size:14px;font-weight:700;padding:11px 16px}
+#up{position:fixed;inset:0;background:rgba(12,12,12,.6);display:none;align-items:center;justify-content:center;padding:14px}
+#up.show{display:flex}
+#panel{background:#fff;width:min(520px,100%);max-height:100%;overflow:auto;padding:22px}
+#panel h2{font-size:19px;margin-bottom:12px}
+#panel h3{font-size:15px;margin:18px 0 8px}
+#panel label{display:block;font-size:13px;color:#444;margin-bottom:9px}
+#panel input:not([type=checkbox]):not([type=radio]),#panel select{display:block;width:100%;font:inherit;padding:9px;border:1px solid #bbb;margin-top:3px;background:#fff}
+#panel .btn{background:#111;color:#fff;padding:10px 16px;font-weight:700;margin:4px 6px 4px 0}
+#panel .btn.sub{background:#e9e9e9;color:#111}
+#panel .row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+#panel .row input,#panel .row select{margin:0!important}
+#panel .row span{flex:1;font-size:13px}
+#panel .row button{flex:none;font-size:13px;text-decoration:underline}
+#panel img{width:42px;height:42px;object-fit:cover;flex:none}
+#panel img.cut{width:96px;height:80px;object-fit:contain;background:#ddd;cursor:pointer;border:0}
+#panel .msg{color:#c8202a;font-size:13px;min-height:18px}
+
+/* ---- 꾸밈 ---- */
+:root{--ink:#161514;--paper:#fbfaf7;--line:#e4e0d8;--red:#c8372d}
+#head{left:16px;top:16px;padding:14px 22px 14px 20px;background:rgba(251,250,247,.94);border-radius:4px;border-left:5px solid var(--red);box-shadow:0 8px 28px rgba(20,15,10,.14)}
+#head h1{font-family:"Gowun Batang",serif;font-size:23px}
+#map{right:16px;top:16px;border-radius:12px;background:rgba(251,250,247,.94);box-shadow:0 8px 28px rgba(20,15,10,.14)}
+#map button{border-radius:6px;background:#eeebe5}
+#map button.on{background:var(--ink)}
+#bar{background:rgba(251,250,247,.96);gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(20,15,10,.1)}
+#bar button{border:0;border-radius:999px;padding:9px 16px}
+#bar button:hover{background:#efece6}
+#bar button.on{background:var(--ink);color:#fff;font-weight:700}
+#add{right:16px;bottom:74px;border-radius:999px;background:var(--red);padding:14px 22px;box-shadow:0 10px 26px rgba(200,55,45,.38)}
+#hint{bottom:78px;border-radius:999px}
+#up{z-index:5;background:rgba(18,15,12,.55);backdrop-filter:blur(6px)}
+#view{z-index:6}
+#panel{position:relative;width:min(480px,100%);background:var(--paper);border-radius:20px;padding:0 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.35);animation:rise .28s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@media (prefers-reduced-motion:reduce){#panel{animation:none}}
+#panel h2{font-family:"Gowun Batang",serif;font-size:23px;margin:0 -26px 20px;padding:24px 70px 20px 26px;border-bottom:1px solid var(--line)}
+#panel h2::before{content:"CLASS MUSEUM";display:block;font:700 11px "IBM Plex Sans KR",sans-serif;letter-spacing:.24em;color:var(--red);margin-bottom:5px}
+#panel h3{font-size:15px;margin:26px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+#panel label{margin-bottom:14px;font-weight:500}
+#panel input:not([type=checkbox]):not([type=radio]):not([type=file]),#panel select{border:1.5px solid var(--line);border-radius:10px;padding:12px 13px;margin-top:6px}
+#panel input:focus,#panel select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+#panel input[type=file]{display:block;width:100%;margin-top:6px;padding:22px 14px;border:2px dashed #cfc9bd;border-radius:14px;background:#fff;font:inherit;font-size:13px;color:#777;cursor:pointer}
+#panel input[type=file]:hover{border-color:var(--ink)}
+#panel input[type=file]::file-selector-button{font:inherit;font-weight:700;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:9px 16px;margin-right:12px;cursor:pointer}
+#panel input[type=checkbox],#panel input[type=radio]{accent-color:var(--red);width:17px;height:17px;vertical-align:-3px;margin-right:4px}
+#panel .btn{display:block;width:100%;margin:8px 0 0;padding:14px;border-radius:12px;background:var(--ink);font-size:15px}
+#panel .btn:hover{filter:brightness(1.25)}
+#panel .btn:disabled{opacity:.45;cursor:wait}
+#panel .btn.sub{background:#eeebe5;color:var(--ink)}
+#panel .btn.x{position:absolute;right:16px;top:22px;width:38px;height:38px;padding:0;margin:0;border-radius:50%;font-size:17px}
+#panel .row{padding:8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+#panel img.cut,#panel .row img{border-radius:8px}
+#panel > img.cut,#panel div > img.cut:only-child{width:100%;height:230px}
+#panel .msg{margin:6px 0;text-align:center}
+#panel .done{background:#e8f3e6;color:#2b6a2f;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-weight:700;font-size:14px}
+@media (max-width:640px){
+  #head{left:8px;top:8px;padding:9px 14px}#head h1{font-size:17px}#head p{font-size:11px;max-width:150px}
+  #map{right:8px;top:8px;padding:7px;grid-template-columns:repeat(5,24px)}#map button{height:26px}
+  #up{align-items:flex-end;padding:0}#panel{width:100%;max-height:92%;border-radius:22px 22px 0 0}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="head"><h1>우리 반 미술관</h1><p id="sub">전시실을 준비하고 있습니다</p></div>
+<div id="map"></div>
+<div id="hint">끌어서 둘러보기 · 바닥을 눌러 이동 · 작품을 누르면 크게 보기</div>
+<div id="bar"></div>
+<div id="up" role="dialog" aria-modal="true"><div id="panel"></div></div>
+<div id="view" role="dialog" aria-modal="true">
+  <img id="big" alt=""><p id="cap"></p>
+  <nav><button id="prev">← 이전 작품</button><button id="close">닫기 ×</button><button id="next">다음 작품 →</button></nav>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { api } from '../js/backend.js';
+import * as crop from './crop.js';
+/* ===== 여기만 고치면 됩니다 =====
+   title : 전시실 이름
+   works : 작품 사진. 예) {src:"art/1-01.jpg", name:"홍길동"}
+   비워 두면 연습용 그림이 걸립니다. */
+const ROOMS = [
+  {title:"글자 디자인",                    kind:"shape",    sculpt:"bubbles", works:[]},
+  {title:"아크릴 그림",                   kind:"season",    sculpt:"vase",    works:[]},
+  {title:"과자봉지 새로 그리기",             kind:"shape",    sculpt:"blocks",  works:[]},
+  {title:"타인이 보는 나 / 내가 보는 나",                     kind:"animal",  sculpt:"knot",    works:[]},
+  {title:"색과 모양",                     kind:"shape",   sculpt:"mobile",  works:[]},
+  {title:"계절",                         kind:"season",  sculpt:"rings",   works:[]},
+  {title:"바닷속",                       kind:"sea",     sculpt:"bubbles", works:[]},
+  {title:"밤하늘",                       kind:"night",   sculpt:"knot",    works:[]},
+  {title:"내 꿈",                        kind:"face",    sculpt:"blocks",  works:[]},
+  {title:"자유 작품",                     kind:"shape",   sculpt:"vase",    works:[]}
+];
+
+const CODE=(new URLSearchParams(location.search).get('code')||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
+const VIEWER='관람객';
+let museum=null,loadError='';
+if(CODE){try{
+  const k='moma_viewer_'+CODE;let t=localStorage.getItem(k),st=null;
+  if(t)st=await api.call('mg_state',{p_token:t}).catch(()=>null);
+  if(!st){t=(await api.call('mg_join',{p_code:CODE,p_name:VIEWER,p_pin:'0000'})).token;localStorage.setItem(k,t);st=await api.call('mg_state',{p_token:t})}
+  museum=st;
+  ROOMS.forEach((r,i)=>{const h=st.room.halls.find(x=>x.id==='r'+i);if(h)r.title=h.name;
+    r.works=st.works.filter(w=>w.hall==='r'+i&&w.approved).map(w=>({src:api.url(w.image),name:w.author==='선생님'?w.title:w.title+' · '+w.author}))});
+  document.querySelector('#head h1').textContent=st.room.title;document.title=st.room.title;
+}catch(e){loadError=e.message}}
+
+const W=14, D=18, H=5.2, HZ=5, HH=7;
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xd9d3d6);
+const camera=new THREE.PerspectiveCamera(65,1,.1,500);
+camera.rotation.order='YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a6a,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.35); sun.position.set(6,20,9); scene.add(sun);
+
+/* ---------- 도우미 ---------- */
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+function cv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c}
+function tex(c){const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
+const lam=(color,o)=>new THREE.MeshLambertMaterial(Object.assign({color},o));
+const bas=(color,o)=>new THREE.MeshBasicMaterial(Object.assign({color},o));
+function mesh(geo,mat,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
+const box=(w,h,d,mat,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z,p);
+const plane=(w,h,mat,x,y,z,p)=>mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,p);
+
+/* ---------- 질감 ---------- */
+const woodCv=cv(512,512,(g,w,h)=>{
+  g.fillStyle='#d8b48a';g.fillRect(0,0,w,h);
+  for(let i=0;i<16;i++){let y=-rnd()*200;while(y<h){const len=120+rnd()*220;
+    g.fillStyle=`hsl(${28+rnd()*8},${42+rnd()*14}%,${62+rnd()*12}%)`;g.fillRect(i*32,y,31,len-1);
+    g.strokeStyle='rgba(120,75,35,.13)';for(let k=0;k<4;k++){const x=i*32+4+rnd()*24;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+4,y+len*.3,x-4,y+len*.7,x,y+len);g.stroke()}
+    y+=len}}
+});
+function floorMat(rx,ry){const t=tex(woodCv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+  return new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.9,depthWrite:false})}
+const wallTex=tex(cv(8,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#dcdbe0');gr.addColorStop(.3,'#f6f4f3');gr.addColorStop(1,'#e4e0dd');g.fillStyle=gr;g.fillRect(0,0,w,h)}));
+const wallMat=new THREE.MeshBasicMaterial({map:wallTex});
+const glowMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:tex(cv(128,256,g=>{
+  g.translate(64,0);g.scale(1,2.2);const gr=g.createRadialGradient(0,34,2,0,42,62);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,253,246,.65)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(-64,0,128,120)}))});
+const shadowMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:tex(cv(128,128,g=>{
+  const gr=g.createRadialGradient(64,64,4,64,64,62);gr.addColorStop(0,'rgba(40,25,10,.42)');gr.addColorStop(1,'rgba(40,25,10,0)');g.fillStyle=gr;g.fillRect(0,0,128,128)}))});
+function shadow(w,d,x,z,p){const m=plane(w,d,shadowMat,x,.012,z,p);m.rotation.x=-Math.PI/2;m.renderOrder=2;return m}
+const black=lam(0x17171a), white=lam(0xf4f3f1), darkWood=lam(0x54412f);
+
+/* ---------- 창밖 풍경: 눈 오는 뉴욕의 저녁 ---------- */
+const skyTex=tex(cv(1536,640,(g,w,h)=>{
+  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#6f6f9c');gr.addColorStop(.45,'#b79aaa');gr.addColorStop(.75,'#d7c3cc');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  [[0,'#77789f',60,250],[1,'#55587f',80,340],[2,'#3d4166',100,250]].forEach(([l,col,bw,mh])=>{
+    for(let x=-20;x<w;){const b=bw*.5+rnd()*bw*.8,t=90+rnd()*mh,y=h-110-t;
+      g.fillStyle=col;g.fillRect(x,y,b,t+110);
+      if(rnd()<.25){g.fillRect(x+b*.25,y-30,b*.5,30);g.fillRect(x+b*.48,y-72,4,44)}
+      for(let wy=y+8;wy<h-40;wy+=13)for(let wx=x+6;wx<x+b-7;wx+=11)if(rnd()<.22){g.fillStyle=rnd()<.8?'#ffd99a':'#cfe4ff';g.fillRect(wx,wy,4,6)}
+      x+=b+rnd()*8}});
+  const s=g.createLinearGradient(0,h-90,0,h);s.addColorStop(0,'#c9cbe0');s.addColorStop(1,'#eef0f8');g.fillStyle=s;g.fillRect(0,h-70,w,70);
+  g.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<900;i++){g.beginPath();g.arc(rnd()*w,rnd()*h,rnd()*1.9,0,7);g.fill()}
+}));
+const treeMat=lam(0x2c2730), snowMat=bas(0xd5d8ea);
+function tree(x,z,s,p){const g=new THREE.Group();g.position.set(x,0,z);p.add(g);
+  (function branch(par,len,r,depth){mesh(new THREE.CylinderGeometry(r*.6,r,len,5),treeMat,0,len/2,0,par);
+    if(!depth)return;for(let i=0;i<3;i++){const j=new THREE.Group();j.position.y=len*(.6+.2*i);j.rotation.set((rnd()-.5)*1.6,rnd()*6,(rnd()-.5)*1.6);par.add(j);branch(j,len*.62,r*.55,depth-1)}})(g,1.4*s,.09*s,3)}
+const lampMat=bas(0xffe3a8);
+function outside(p,width,z){
+  plane(width*2,width*2*640/1536,new THREE.MeshBasicMaterial({map:skyTex}),0,width*.34,z-10,p);
+  const snow=plane(width*2,10,snowMat,0,-.02,z-5,p);snow.rotation.x=-Math.PI/2;
+  for(let i=0;i<7;i++)tree(-width/2+i*width/6+rnd(),z-2.5-rnd()*5,.8+rnd()*.6,p);
+  [-5,4].forEach(x=>{box(.07,2.2,.07,black,x,1.1,z-2,p);mesh(new THREE.SphereGeometry(.14,10,8),lampMat,x,2.3,z-2,p)});
+  const ring=mesh(new THREE.TorusGeometry(1.1,.17,12,40,5.2),black,6,1.7,z-3,p);ring.rotation.z=2;
+}
+/* 검은 창살 통창 */
+function windowWall(p,width,height,z,cols){
+  const bar=(w,h,x,y)=>box(w,h,.12,black,x,y,z,p);
+  for(let i=0;i<=cols;i++)bar(.11,height,-width/2+i*width/cols,height/2);
+  [0.06,height*.72,height-.06].forEach(y=>bar(width,.12,0,y));
+}
+
+/* ---------- 연습용 그림 ---------- */
+const PAL=['#e4572e','#f3a712','#3d7ea6','#4f9d69','#8e5ea2','#e88eab','#2b4570','#f6d55c','#76c7c0'];
+function sample(kind){
+  return cv(480,600,(g,w,h)=>{
+    const circ=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+    const oval=(x,y,a,b,c,r=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+    const rect=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b)};
+    const line=(pts,c,l)=>{g.strokeStyle=c;g.lineWidth=l;g.lineCap='round';g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()};
+    const bg=(c)=>rect(0,0,w,h,c);
+    if(kind==='face'){
+      bg(pick(['#bfe0d8','#f7d9c4','#d9d2ee','#f9e7a0','#cfe3f5']));
+      const skin=pick(['#f6cfae','#eab98f','#ffe0c4']),hair=pick(['#2b1d16','#5a3825','#111111','#8b5a2b']),long=rnd()<.5;
+      if(long)oval(240,310,170,215,hair);
+      oval(240,610,190,150,pick(PAL));rect(210,400,60,80,skin);oval(240,290,125,148,skin);
+      g.fillStyle=hair;g.beginPath();g.ellipse(240,250,136,125,0,Math.PI,0);g.quadraticCurveTo(240+pick([-70,0,70]),205,104,250);g.fill();
+      [192,288].forEach(x=>{oval(x,292,20,13,'#fff');circ(x,292,9,'#231815');line([[x-22,262],[x+20,258]],hair,7)});
+      line([[240,305],[232,350],[248,352]],'#b9805f',5);
+      g.strokeStyle='#b4433d';g.lineWidth=9;g.beginPath();g.arc(240,365,40,.3,Math.PI-.3);g.stroke();
+      circ(165,345,18,'rgba(230,100,100,.35)');circ(315,345,18,'rgba(230,100,100,.35)');
+    }else if(kind==='vase'){
+      bg(pick(['#f3ead8','#dfeee8','#f6dfe0','#dde4f4']));rect(0,460,w,140,pick(['#c89b6d','#8fa9bd','#b8c49a']));
+      for(let i=0;i<8;i++){const x=80+rnd()*320,y=60+rnd()*190,c=pick(PAL);line([[240,330],[x,y]],'#477a45',7);oval((240+x)/2,(330+y)/2,28,11,'#5c9a58',rnd()*3);
+        for(let k=0;k<6;k++)circ(x+Math.cos(k*1.05)*27,y+Math.sin(k*1.05)*27,22,c);circ(x,y,17,'#f6d55c')}
+      const v=pick(PAL);oval(240,425,105,115,v);rect(195,285,90,50,v);oval(240,285,58,14,v);
+      line([[145,420],[190,405],[240,425],[290,405],[335,420]],'#fff',10);
+    }else if(kind==='town'){
+      bg('#bfe3f7');circ(390,90,48,'#f6d55c');rect(0,430,w,170,'#8cc374');rect(0,500,w,60,'#8a8a92');
+      for(let i=0;i<6;i++)rect(20+i*85,527,42,7,'#fff');
+      [30,175,320].forEach(x=>{const t=190+rnd()*110;rect(x,t,125,440-t,pick(PAL));g.fillStyle=pick(PAL);g.beginPath();g.moveTo(x-12,t);g.lineTo(x+62,t-75);g.lineTo(x+137,t);g.fill();
+        for(let y=t+25;y<360;y+=65){rect(x+18,y,34,38,'#fff7c9');rect(x+73,y,34,38,'#fff7c9')}rect(x+45,385,36,55,'#6b4a34')});
+    }else if(kind==='animal'){
+      bg(pick(['#fbe8b5','#cdeccf','#e6dbf7']));const c=pick(PAL);rect(0,480,w,120,'#b9d98b');
+      [150,210,280,340].forEach(x=>rect(x-14,390,28,110,c));oval(245,365,160,100,c);circ(245,220,110,c);
+      [-1,1].forEach(s=>{g.fillStyle=c;g.beginPath();g.moveTo(245+s*40,130);g.lineTo(245+s*120,50);g.lineTo(245+s*105,180);g.fill();circ(245+s*42,205,28,'#fff');circ(245+s*42,208,14,'#222')});
+      oval(245,268,34,22,pick(PAL));for(let i=0;i<14;i++)circ(130+rnd()*230,330+rnd()*80,8+rnd()*10,'rgba(255,255,255,.55)');
+    }else if(kind==='shape'){
+      bg('#f7f2e8');for(let i=0;i<14;i++){const x=rnd()*w,y=rnd()*h,s=50+rnd()*130,c=pick(PAL);g.globalAlpha=.9;
+        if(i%3===0)circ(x,y,s/2,c);else if(i%3===1)rect(x-s/2,y-s/2,s,s*.7,c);else{g.fillStyle=c;g.beginPath();g.moveTo(x,y-s/2);g.lineTo(x+s/2,y+s/2);g.lineTo(x-s/2,y+s/2);g.fill()}}
+      g.globalAlpha=1;for(let i=0;i<5;i++)line([[rnd()*w,rnd()*h],[rnd()*w,rnd()*h]],'#1c1c1c',9);
+    }else if(kind==='season'){
+      const s=Math.floor(rnd()*4);bg(['#dff0fb','#bfe6f2','#fbe3c0','#c8d3ea'][s]);rect(0,450,w,150,['#a8d58a','#6fb56a','#d9a15b','#f4f6fb'][s]);
+      line([[240,500],[240,250]],'#6b4a34',38);[[150,170],[330,160],[180,300]].forEach(q=>line([[240,320],q],'#6b4a34',16));
+      const cs=[['#f7b6c8','#fbd3de'],['#3f8f4f','#63ad5c'],['#e4572e','#f3a712'],['#fff','#e8eefc']][s];
+      for(let i=0;i<170;i++){const a=rnd()*7,r=Math.sqrt(rnd());circ(240+Math.cos(a)*r*170,210+Math.sin(a)*r*130,9+rnd()*14,pick(cs))}
+    }else if(kind==='sea'){
+      bg('#3f8fbf');rect(0,500,w,100,'#e7cf8f');for(let i=0;i<6;i++){const x=30+rnd()*420;line([[x,520],[x-22,450],[x+16,390],[x-8,330]],'#3f8a5c',15)}
+      for(let i=0;i<7;i++){const x=70+rnd()*340,y=60+i*62,c=pick(PAL),d=rnd()<.5?1:-1,s=.6+rnd()*.7;oval(x,y,52*s,30*s,c);
+        g.fillStyle=c;g.beginPath();g.moveTo(x-d*40*s,y);g.lineTo(x-d*80*s,y-28*s);g.lineTo(x-d*80*s,y+28*s);g.fill();circ(x+d*26*s,y-6*s,8*s,'#fff');circ(x+d*28*s,y-6*s,4*s,'#111')}
+      for(let i=0;i<22;i++)circ(rnd()*w,rnd()*450,3+rnd()*7,'rgba(255,255,255,.55)');
+    }else{
+      bg('#1d2450');for(let i=0;i<150;i++)circ(rnd()*w,rnd()*h,rnd()*2.6,'#fff6c8');
+      for(let i=0;i<9;i++){const x=rnd()*w,y=rnd()*380;for(let r=36;r>0;r-=9){g.strokeStyle=pick(['#f6d55c','#76c7c0','#8fa9ff']);g.lineWidth=5;g.beginPath();g.arc(x,y,r,rnd()*3,4+rnd()*3);g.stroke()}}
+      circ(370,100,52,'#f6d55c');circ(395,88,46,'#1d2450');g.fillStyle='#0d1230';
+      g.beginPath();g.moveTo(0,600);g.lineTo(0,470);g.quadraticCurveTo(140,380,270,480);g.quadraticCurveTo(390,420,480,460);g.lineTo(480,600);g.fill();
+      for(let i=0;i<14;i++)rect(30+rnd()*420,500+rnd()*70,9,12,'#ffd98a');
+    }
+    for(let i=0;i<2500;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.13})`;g.fillRect(rnd()*w,rnd()*h,2,2)}
+  });
+}
+
+/* ---------- 작품 걸기 ---------- */
+const arts=[];   // {room, index, mesh, src, name}
+const clickable=[], artOf=new Map();
+function hang(room,i,work,parent,x,z,ry){
+  const g=new THREE.Group();g.position.set(x,2.05,z);g.rotation.y=ry;parent.add(g);
+  g.scale.setScalar(Math.min(1,(D-3)/Math.max(1,Math.ceil((ROOMS[room].works.length||10)/2))/2.3));
+  const frame=box(1,1,.07,black,0,0,.035,g),mat=plane(1,1,bas(0xfbfaf7),0,0,.072,g),pic=plane(1,1,bas(0xffffff),0,0,.075,g);
+  const size=ratio=>{let h=1.55,w=h*ratio;if(w>1.75){w=1.75;h=w/ratio}pic.scale.set(w,h,1);mat.scale.set(w+.22,h+.22,1);frame.scale.set(w+.3,h+.3,1)};
+  const a={room:room,index:i,name:work&&work.name||'',src:'',mesh:pic};
+  if(work&&work.src){a.src=work.src;size(.8);new THREE.TextureLoader().load(work.src,t=>{pic.material.map=t;pic.material.needsUpdate=true;size(t.image.width/t.image.height)})}
+  else{const c=sample(ROOMS[room].kind);pic.material.map=tex(c);a.canvas=c;size(.8)}
+  plane(2.3,4.1,glowMat,0,.55,.008,g).renderOrder=1;
+  frame.renderOrder=mat.renderOrder=pic.renderOrder=1;
+  frame.position.z=.03;
+  const lab=cv(128,72,q=>{q.fillStyle='#fff';q.fillRect(0,0,128,72);q.fillStyle='#111';q.font='bold 22px sans-serif';q.fillText(a.name||('작품 '+(i+1)),10,30);q.fillStyle='#777';q.font='15px sans-serif';q.fillText((room+1)+'전시실',10,56)});
+  plane(.3,.17,bas(0xffffff,{map:tex(lab)}),1.14,-.35,.02,g);
+  artOf.set(pic,a);clickable.push(pic);arts.push(a);
+}
+
+/* ---------- 관람객 ---------- */
+function visitor(p,x,z,ry,coat,hair,pants){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;p.add(g);
+  const cyl=(a,b,h,m,x,y,z=0)=>mesh(new THREE.CylinderGeometry(a,b,h,14),m,x,y,z,g);
+  const ball=(r,m,x,y,z=0,s)=>{const o=mesh(new THREE.SphereGeometry(r,16,12),m,x,y,z,g);if(s)o.scale.set(...s);return o};
+  const c=lam(coat),pt=lam(pants),sk=lam(0xd9a886),hr=lam(hair);
+  [-.09,.09].forEach(s=>{cyl(.075,.06,.82,pt,s,.45);box(.13,.08,.26,black,s,.04,.04,g)});
+  const torso=cyl(.17,.25,.82,c,0,1.14);torso.scale.z=.7;
+  ball(.17,c,0,1.53,0,[1.05,.6,.72]);
+  [-.23,.23].forEach(s=>{cyl(.058,.045,.64,c,s,1.22).rotation.z=s*.5;ball(.042,sk,s*1.63,.9)});
+  cyl(.05,.05,.1,sk,0,1.66);ball(.115,sk,0,1.79);ball(.13,hr,0,1.82,-.025,[1,.95,1]);
+  shadow(.95,.95,x,z,p);
+}
+
+/* ---------- 조각 작품 ---------- */
+const spin=[];
+function sculpture(type,p,z){
+  box(5.2,.18,1.7,white,0,.09,z,p);shadow(6.4,2.8,0,z,p);
+  const g=new THREE.Group();g.position.set(0,.18,z);p.add(g);
+  const gloss=(c,o=1)=>new THREE.MeshPhongMaterial({color:c,shininess:120,specular:0xffffff,emissive:new THREE.Color(c).multiplyScalar(.18),transparent:o<1,opacity:o});
+  const ball=(r,x,y,m)=>mesh(new THREE.SphereGeometry(r,32,24),m,x,y,0,g);
+  if(type==='bubbles'){const m=gloss(0xc9a0e8,.82),m2=gloss(0xf0a8d8,.82);
+    [[.8,-.9,.85,m],[.55,.45,.6,m2],[.33,1.25,.4,m],[.33,.2,1.55,m2],[.2,1,1.3,m],[.22,-1.75,.25,m2]].forEach(a=>ball(a[0],a[1],a[2],a[3]));
+    [[-.2,2.15,.26],[1.45,1.65,.18]].forEach(a=>mesh(new THREE.TorusGeometry(a[2],.07,12,30),m,a[0],a[1],0,g).rotation.set(.6,.5,0));
+  }else if(type==='vase'){[[-1.4,0x3d7ea6,.9],[0,0xe4572e,1.35],[1.4,0xf3a712,1.05]].forEach(([x,c,s])=>{
+      const pts=[[0,0],[.28,0],[.5,.35],[.46,.7],[.17,1.05],[.16,1.3],[.27,1.42]].map(q=>new THREE.Vector2(q[0],q[1]));
+      const m=gloss(c);m.side=THREE.DoubleSide;mesh(new THREE.LatheGeometry(pts,36),m,x,0,0,g).scale.setScalar(s)});
+  }else if(type==='blocks'){[[1.2,0xe4572e,-.6,.5],[.9,0xf6d55c,-.45,1.55],[.6,0x2b4570,-.6,2.3],[.8,0x4f9d69,1.1,.4],[.45,0xf4f3f1,1.2,1.03]].forEach(([s,c,x,y],i)=>box(s,s*.85,s,lam(c),x,y,0,g).rotation.y=i*.45);
+  }else if(type==='knot'){const k=mesh(new THREE.TorusKnotGeometry(.75,.2,140,20),gloss(0x3fa7a0),0,1.35,0,g);spin.push(k);
+  }else if(type==='mobile'){const m=new THREE.Group();m.position.y=2.2;g.add(m);spin.push(m);
+    box(.03,1.4,.03,black,0,.7,0,m);box(3.2,.025,.025,black,0,0,0,m);
+    [[-1.6,-.8,0xc8202a],[-.6,-1.3,0xf6d55c],[.7,-.6,0x2b4570],[1.6,-1.1,0x17171a]].forEach(([x,y,c])=>{box(.015,-y,.015,black,x,y/2,0,m);const d=mesh(new THREE.CylinderGeometry(.33,.33,.04,30),lam(c),x,y,0,m);d.rotation.x=Math.PI/2});
+  }else{[[1,0xc8202a,-.7],[.75,0xf3a712,.6],[.45,0x2b4570,1.6]].forEach(([r,c,x],i)=>{const t=mesh(new THREE.TorusGeometry(r,.13,16,48),gloss(c),x,r+.1,0,g);t.rotation.y=i*.7})}
+}
+function bench(p,x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;p.add(g);
+  box(2.6,.16,.72,darkWood,0,.5,0,g);[-1.1,1.1].forEach(s=>box(.14,.42,.6,black,s,.21,0,g));shadow(3.4,1.4,x,z,p).rotation.z=ry}
+function trackRail(p,x,z0,len,y){
+  box(.07,.07,len,black,x,y,z0,p);
+  for(let k=-len/2+1.2;k<len/2;k+=2.3){const s=mesh(new THREE.CylinderGeometry(.09,.11,.26,10),black,x,y-.18,z0+k,p);s.rotation.z=x<0?-.6:.6}
+}
+
+/* ---------- 전시실 ---------- */
+const rooms=[],ceilings=[];
+const DOOR=5;
+ROOMS.forEach((info,i)=>{
+  const north=i<5,cx=(i%5-2)*W;
+  const g=new THREE.Group();g.position.set(north?cx:-cx,0,north?-HZ:HZ);
+  const holder=new THREE.Group();if(!north)holder.rotation.y=Math.PI;holder.add(g);
+  g.position.z=-HZ;g.position.x=north?cx:-cx;
+  scene.add(holder);rooms.push({holder,g,cx,north,info});
+  const fl=plane(W,D,floorMat(W/5,D/5),0,0,-D/2,g);fl.rotation.x=-Math.PI/2;fl.userData.floor=true;clickable.push(fl);
+  // 반사될 것들
+  const shown=new THREE.Group();g.add(shown);
+  [-1,1].forEach(s=>{const wall=plane(D,H,wallMat,s*(W/2-.02),H/2,-D/2,shown);wall.rotation.y=-s*Math.PI/2});
+  outside(shown,W,-D);
+  windowWall(shown,W-.2,H,-D+.06,6);
+  sculpture(info.sculpt,shown,-D+4.4);
+  const list=info.works.length||museum?info.works:Array(10).fill(null);
+  const per=Math.ceil(list.length/2),gap=Math.min(2.35,(D-3)/per);
+  list.forEach((w,k)=>{const left=k<per,n=left?k:k-per;
+    const z0=-D+1.2+Math.max(0,D-3-per*gap)/2,z=z0+(left?n:per-1-n)*gap+gap/2;
+    hang(i,k,w,shown,left?-W/2+.04:W/2-.04,z,left?Math.PI/2:-Math.PI/2)});
+  // 바닥 반사
+  const mirror=shown.clone(true);mirror.scale.y=-1;g.add(mirror);
+  rooms[i].mirror=mirror;rooms[i].shown=shown;
+  bench(g,0,-7.6);
+  visitor(g,-W/2+1.5,-D+6,-Math.PI/2,0x222126,0x1b1512,0x24242a);
+  visitor(g,4.6,-D+4.6,Math.PI+.2,0x2c3550,0xb9b4ae,0x55514d);
+  visitor(g,W/2-1.6,-9.5,Math.PI/2,0xa87b50,0x4a2f1f,0x26242a);
+  const top=new THREE.Group();g.add(top);ceilings.push(top);
+  const c=plane(W,D,bas(0xe2dcda),0,H,-D/2,top);c.rotation.x=Math.PI/2;
+  trackRail(top,-W/2+2.6,-D/2,D-2,H-.06);trackRail(top,W/2-2.6,-D/2,D-2,H-.06);
+});
+
+/* ---------- 중앙 홀 ---------- */
+const hall=new THREE.Group();scene.add(hall);
+const HL=W*5;
+{ const f=plane(HL,HZ*2,floorMat(HL/5,2),0,0,0,hall);f.rotation.x=-Math.PI/2;f.userData.floor=true;clickable.push(f);
+  const wm=new THREE.MeshBasicMaterial({map:wallTex,side:THREE.DoubleSide});
+  [-1,1].forEach(side=>{
+    for(let c=0;c<5;c++){const x=(c-2)*W,sw=(W-DOOR)/2,z=side*HZ;
+      [-1,1].forEach(s=>plane(sw,H,wm,x+s*(DOOR+sw)/2,H/2,z,hall));
+      plane(DOOR,H-3.6,wm,x,3.6+(H-3.6)/2,z,hall);
+      [-1,1].forEach(s=>box(.14,3.6,.3,black,x+s*DOOR/2,1.8,z,hall));box(DOOR+.14,.14,.3,black,x,3.6,z,hall);
+      const n=side<0?c:5+(4-c);
+      const sign=cv(1024,160,q=>{q.fillStyle='#fff';q.fillRect(0,0,1024,160);q.fillStyle='#111';q.textAlign='center';q.textBaseline='middle';q.font='bold 62px "Malgun Gothic",sans-serif';q.fillText((n+1)+'  '+ROOMS[n].title,512,84,980)});
+      const s=plane(3.6,.56,bas(0xffffff,{map:tex(sign)}),x,4.25,z-side*.03,hall);s.rotation.y=side<0?0:Math.PI;
+    }
+    plane(HL,HH-H,wm,0,H+(HH-H)/2,side*HZ,hall);
+  });
+  // 문 사이의 대형 작품
+  [-1,1].forEach(side=>[-1.5,-.5,.5,1.5].forEach(k=>{const g=new THREE.Group();g.position.set(k*W,2.6,side*(HZ-.03));g.rotation.y=side<0?0:Math.PI;hall.add(g);
+    box(2.9,3.55,.06,black,0,0,0,g);plane(2.75,3.4,bas(0xffffff,{map:tex(sample("shape"))}),0,0,.04,g)}));
+  const ends=new THREE.Group();hall.add(ends);
+  [-1,1].forEach(s=>{const e=new THREE.Group();e.position.x=s*HL/2;e.rotation.y=-s*Math.PI/2;ends.add(e);
+    outside(e,HZ*2.4,0);windowWall(e,HZ*2,HH,0,4)});
+  hall.userData.ends=ends;
+  const top=new THREE.Group();hall.add(top);ceilings.push(top);
+  const c=plane(HL,HZ*2,bas(0xe9e5e3),0,HH,0,top);c.rotation.x=Math.PI/2;
+  for(let x=-HL/2+8;x<HL/2;x+=16){const sk=plane(7,4,bas(0xcfd4ee),x,HH-.02,0,top);sk.rotation.x=Math.PI/2;
+    for(let k=-3.5;k<=3.5;k+=1.75)box(.08,.08,4,black,x+k,HH-.05,0,top)}
+  // 아트리움 모빌
+  [-24,0,24].forEach((x,j)=>{const m=new THREE.Group();m.position.set(x,5.9,0);hall.add(m);spin.push(m);
+    box(.03,1.1,.03,black,0,.55,0,m);box(4,.03,.03,black,0,0,0,m);
+    for(let k=0;k<5;k++){const px=-2+k,l=.3+((k*7+j*3)%5)*.2;box(.015,l,.015,black,px,-l/2,0,m);
+      const d=mesh(new THREE.CylinderGeometry(.34,.34,.03,28),lam([0xc8202a,0x17171a,0xf6d55c,0x2b4570,0xf4f3f1][(k+j)%5]),px,-l-.3,0,m);d.rotation.x=Math.PI/2}});
+  [-32,-8,8,32].forEach(x=>bench(hall,x,0));
+  visitor(hall,-20,2.4,2.6,0x8a2d2d,0x17120f,0x22222a);visitor(hall,14,-2.6,-.6,0x3d5c4c,0x6b4a2f,0x2e2a28);
+}
+
+/* ---------- 눈 ---------- */
+const flakes=[];
+rooms.forEach(r=>{const n=260,a=new Float32Array(n*3);for(let k=0;k<n;k++)a.set([(rnd()-.5)*W*1.4,rnd()*6,-D-.6-rnd()*7],k*3);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(a,3));
+  r.g.add(new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.07})));flakes.push(geo)});
+
+/* ---------- 이동 ---------- */
+let mode='room',current=0,yaw=0,pitch=0,walk=null,tour=null;
+const pos=new THREE.Vector3();
+const orbit={a:0,e:.95,r:82};
+function toWorld(i,x,y,z){const r=rooms[i];r.holder.updateMatrixWorld(true);return r.g.localToWorld(new THREE.Vector3(x,y,z))}
+function roomAt(p){if(Math.abs(p.z)<=HZ)return -1;const c=Math.round(p.x/W)+2;if(c<0||c>4)return -1;return p.z<0?c:5+(4-c)}
+function allowed(x,z){
+  if(Math.abs(z)<HZ-.4)return Math.abs(x)<HL/2-.6;
+  const c=Math.round(x/W),dx=Math.abs(x-c*W);if(Math.abs(c)>2)return false;
+  if(Math.abs(z)<HZ+.5)return dx<DOOR/2-.3;
+  return dx<W/2-.6&&Math.abs(z)<HZ+D-.8;
+}
+function show(){
+  rooms.forEach((r,i)=>{const on=mode!=='room'||i===current;r.holder.visible=on;r.mirror.visible=mode==='room'});
+  hall.visible=true;hall.userData.ends.visible=mode!=='over';ceilings.forEach(c=>c.visible=mode!=='over');
+}
+function label(){
+  document.getElementById('sub').textContent=mode==='over'?'건물 전체 · 전시실을 누르면 들어갑니다':mode==='hall'?'중앙 홀':(current+1)+'전시실, '+ROOMS[current].title;
+  const key=tour?'tour':mode==='over'?'over':mode==='hall'?'hall':'r'+current;
+  document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.k===key));
+  document.querySelectorAll('#map button').forEach(b=>b.classList.toggle('on',b.dataset.k===(mode==='room'?'r'+current:mode)));
+  const on=document.querySelector('#bar button.on');if(on){const bar=document.getElementById('bar');bar.scrollTo({left:on.offsetLeft-bar.clientWidth/2+on.offsetWidth/2,behavior:'smooth'})}
+}
+function go(m,i=0){
+  const f=document.getElementById('fade');f.style.opacity=1;
+  setTimeout(()=>{
+    mode=m;walk=null;pitch=0;
+    if(m==='room'){current=i;pos.copy(toWorld(i,0,1.75,-1.1));yaw=rooms[i].north?0:Math.PI}
+    else if(m==='hall'){pos.set(-29,1.75,0);yaw=-Math.PI/2}
+    show();label();f.style.opacity=0;
+  },220);
+}
+function stopTour(){if(tour){tour=null;label()}}
+function startTour(){
+  const stops=[];
+  rooms.forEach((r,i)=>{const ry=r.north?0:Math.PI;
+    stops.push({i,p:toWorld(i,0,1.75,-1.1),yaw:ry,wait:2.5});
+    const own=arts.filter(a=>a.room===i);const per=Math.ceil(own.length/2);
+    // 왼쪽 벽은 입구 쪽부터, 그다음 창가를 돌아 오른쪽 벽
+    own.slice(0,per).reverse().concat(own.slice(per).reverse()).forEach(a=>{
+      r.holder.updateMatrixWorld(true);const w=a.mesh.getWorldPosition(new THREE.Vector3());
+      const n=new THREE.Vector3(0,0,1).applyQuaternion(a.mesh.getWorldQuaternion(new THREE.Quaternion()));
+      const p=w.clone().addScaledVector(n,2.9);p.y=1.85;stops.push({i,p,yaw:Math.atan2(n.x,n.z),wait:3})})});
+  const from=mode==='room'?current:0;
+  tour={stops,k:stops.findIndex(s=>s.i===from),t:0};
+  mode='room';current=from;pos.copy(stops[tour.k].p);yaw=stops[tour.k].yaw;pitch=0;show();label();
+}
+
+/* ---------- 메뉴 ---------- */
+const bar=document.getElementById('bar'),map=document.getElementById('map');
+function btn(parent,key,text,fn,cls){const b=document.createElement('button');b.dataset.k=key;b.textContent=text;b.onclick=fn;if(cls)b.className=cls;parent.appendChild(b);return b}
+btn(bar,'over','건물 전체',()=>{stopTour();go('over')});
+btn(bar,'tour','자동 관람',()=>{if(tour)stopTour();else startTour()});
+btn(bar,'hall','중앙 홀',()=>{stopTour();go('hall')});
+ROOMS.forEach((r,i)=>btn(bar,'r'+i,(i+1)+' '+r.title,()=>{stopTour();go('room',i)}));
+for(let i=0;i<5;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
+btn(map,'hall','',()=>{stopTour();go('hall')},'hall').setAttribute('aria-label','중앙 홀');
+for(let i=5;i<10;i++)btn(map,'r'+i,i+1,()=>{stopTour();go('room',i)});
+
+/* ---------- 작품 올리기 · 선생님 ---------- */
+const up=document.getElementById('up'),panel=document.getElementById('panel');
+let changed=false;
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});kids.flat().forEach(k=>k!=null&&k!==false&&e.append(k));return e}
+const field=(label,input)=>el('label',null,label,input);
+const button=(text,fn,sub)=>el('button',{type:'button',className:'btn'+(sub?' sub':''),textContent:text,onclick:fn});
+const roomSelect=()=>el('select',null,ROOMS.map((r,i)=>el('option',{value:'r'+i,textContent:(i+1)+'전시실 '+r.title})));
+let msg;
+function screen(title,...kids){msg=el('p',{className:'msg'});const x=el('button',{type:'button',className:'btn sub x',textContent:'✕',ariaLabel:'닫기',onclick:closePanel});
+  panel.replaceChildren(el('h2',{textContent:title}),x,...kids.flat().filter(Boolean),msg);up.classList.add('show')}
+function closePanel(){up.classList.remove('show');if(changed)location.reload()}
+async function run(b,fn){if(b)b.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message}if(b)b.disabled=false}
+const action=(text,fn,sub)=>{const b=button(text,()=>run(b,fn),sub);return b};
+// 사진 한 장 → 잘라낸 작품. 그림을 누르면 모서리를 고칠 수 있음
+let fingers=true,already=false;
+async function piece(file){
+  const src=await crop.load(file),it={src,pts:already?crop.whole(src):crop.detect(src),img:el('img',{className:'cut',alt:'잘라낸 작품 (누르면 고치기)',title:'누르면 모서리 고치기'})};
+  it.draw=()=>{it.out=already?crop.warp(it.src,it.pts):crop.cut(it.src,it.pts,fingers);it.img.src=it.out.toDataURL('image/jpeg',.8)};
+  it.img.onclick=async()=>{const v=await crop.adjust(it.src,it.pts);if(v){it.pts=v;it.draw()}};
+  it.draw();return it;
+}
+function alreadyBox(reload){
+  const c=el('input',{type:'checkbox',checked:already,onchange:()=>{already=c.checked;reload()}});
+  return el('label',null,c,' 이미 잘라 둔 사진이에요 (그대로 걸기)');
+}
+function fingerBox(redraw){
+  const c=el('input',{type:'checkbox',checked:fingers,onchange:()=>{fingers=c.checked;redraw()}});
+  return el('label',null,c,' 가장자리 손가락 지우기');
+}
+async function save(token,it,title,hall){
+  const blob=await new Promise(r=>it.out.toBlob(r,'image/jpeg',.86));
+  const image=await api.upload(museum.room.code,blob);
+  await api.call('mg_save_work',{p_token:token,p_work:{hall,title,image}});changed=true;
+}
+const goCode=code=>{const u=new URL(location.href);u.searchParams.set('code',code);location.href=u};
+
+function home(){
+  if(!museum){
+    const code=el('input',{autocapitalize:'off',placeholder:'예) class3-2'});
+    return screen('미술관 들어가기',
+      loadError&&el('p',{className:'msg',textContent:loadError}),
+      field('미술관 코드',code),button('들어가기',()=>code.value.trim()&&goCode(code.value.trim().toLowerCase())),
+      el('h3',{textContent:'처음이신 선생님'}),button('새 미술관 만들기',create,true));
+  }
+  const open=museum.room.settings.upload!==false;
+  screen('작품 올리기',
+    open?button('내 작품 올리기 (학생)',studentLogin):el('p',{textContent:'지금은 선생님이 작품을 올려 주시는 미술관이에요.'}),
+    button('선생님',teacherLogin,true));
+}
+function create(){
+  const title=el('input',{value:'우리 반 미술관',maxLength:40}),code=el('input',{placeholder:'영어 소문자·숫자 3~20자',autocapitalize:'off'}),pw=el('input',{type:'password',autocomplete:'new-password'});
+  screen('새 미술관 만들기',field('미술관 이름',title),field('미술관 코드',code),field('선생님 비밀번호 (4자 이상)',pw),
+    action('만들기',async()=>{
+      const r=await api.call('mg_create_room',{p_code:code.value,p_title:title.value,p_pw:pw.value,
+        p_halls:ROOMS.map((r,i)=>({id:'r'+i,name:r.title})),
+        p_settings:{upload:false,comments:false,approval:true,chat:false,maxWorks:10,banned:''}});
+      sessionStorage.setItem('moma_teacher_'+code.value.trim().toLowerCase(),r.token);goCode(code.value.trim().toLowerCase());
+    }));
+}
+function studentLogin(){
+  const name=el('input',{maxLength:12}),pin=el('input',{type:'password',inputMode:'numeric',maxLength:4,autocomplete:'off'});
+  screen('내 작품 올리기',field('이름',name),field('내 비밀번호 (숫자 4자리, 처음이면 새로 정해요)',pin),
+    action('들어가기',async()=>{
+      if(name.value.trim()===VIEWER)throw new Error('내 이름을 적어 주세요');
+      const r=await api.call('mg_join',{p_code:museum.room.code,p_name:name.value,p_pin:pin.value});
+      studentForm(r.token);
+    }));
+}
+function studentForm(token,done){
+  const file=el('input',{type:'file',accept:'image/*'}),title=el('input',{maxLength:30}),hall=roomSelect();
+  if(mode==='room')hall.value='r'+current;
+  let it=null;const shown=el('div');
+  file.onchange=()=>run(null,async()=>{it=null;shown.replaceChildren();if(!file.files[0])return;msg.textContent='작품을 찾는 중';
+    it=await piece(file.files[0]);shown.replaceChildren(it.img,el('p',{textContent:'그림을 누르면 잘린 부분을 고칠 수 있어요'}));msg.textContent=''});
+  screen('내 작품 올리기',done&&el('p',{className:'done',textContent:done}),field('작품 사진',file),shown,fingerBox(()=>it&&it.draw()),field('작품 제목',title),field('전시실',hall),
+    action('올리기',async()=>{
+      if(!it)throw new Error('사진을 골라 주세요');
+      if(!title.value.trim())throw new Error('제목을 적어 주세요');
+      await save(token,it,title.value.trim(),hall.value);
+      studentForm(token,museum.room.settings.approval?'올렸어요! 선생님이 확인하면 걸려요.':'올렸어요! 닫으면 벽에 걸려 있어요.');
+    }));
+}
+function teacherLogin(){
+  const key='moma_teacher_'+museum.room.code,saved=sessionStorage.getItem(key);
+  const pw=el('input',{type:'password',autocomplete:'current-password'});
+  const form=()=>screen('선생님',field('선생님 비밀번호',pw),action('들어가기',async()=>{
+    const r=await api.call('mg_teacher_join',{p_code:museum.room.code,p_pw:pw.value});
+    sessionStorage.setItem(key,r.token);await teacher(r.token);
+  }));
+  form();if(saved)run(null,()=>teacher(saved));
+}
+async function teacher(token){
+  const st=await api.call('mg_state',{p_token:token});if(!st.me.teacher)throw new Error('선생님만 할 수 있어요');
+  const set=st.room.settings,refresh=()=>teacher(token);
+
+  // 1. 올리는 방식
+  const radio=(value,checked)=>el('input',{type:'radio',name:'how',value,checked});
+  const byKids=radio('kids',set.upload!==false),byMe=radio('teacher',set.upload===false);
+  const approve=el('input',{type:'checkbox',checked:!!set.approval});
+  const title=el('input',{value:st.room.title,maxLength:40});
+  const names=ROOMS.map((r,i)=>el('input',{value:r.title,maxLength:30,ariaLabel:(i+1)+'전시실 이름'}));
+  const saveSettings=action('설정 저장',async()=>{
+    await api.call('mg_save_settings',{p_token:token,p_title:title.value,p_halls:names.map((n,i)=>({id:'r'+i,name:n.value.trim()||ROOMS[i].title})),
+      p_settings:{...set,upload:byKids.checked,approval:approve.checked},p_new_pw:''});
+    changed=true;await refresh();msg.textContent='저장했어요';
+  });
+
+  // 2. 선생님이 사진 올리기
+  const files=el('input',{type:'file',accept:'image/*',multiple:true}),hall=roomSelect(),list=el('div');
+  let picked=[];
+  files.onchange=()=>run(null,async()=>{
+    picked=[];list.replaceChildren();const all=[...files.files];
+    for(let i=0;i<all.length;i++){msg.textContent='작품 찾는 중 '+(i+1)+' / '+all.length;
+      const it=await piece(all[i]),n=all[i].name.replace(/\.[^.]+$/,'');
+      it.name=el('input',{value:/^(img|dsc|sam|pxl|kakaotalk|\d)/i.test(n)?'':n.slice(0,30),placeholder:'아이 이름 또는 제목',maxLength:30,ariaLabel:'아이 이름 또는 제목'});
+      it.row=el('div',{className:'row'},it.img,it.name);picked.push(it);list.append(it.row)}
+    msg.textContent=all.length?'잘린 모양을 확인하고, 그림을 누르면 고칠 수 있어요':'';
+  });
+  const publish=action('게시하기',async()=>{
+    if(!picked.length)throw new Error('사진을 골라 주세요');
+    let n=0;const total=picked.length;
+    while(picked.length){const p=picked[0];msg.textContent=(++n)+' / '+total+' 올리는 중';
+      await save(token,p,p.name.value.trim()||'작품',hall.value);picked.shift();p.row.remove()}
+    files.value='';await refresh();msg.textContent=total+'점을 게시했어요';
+  });
+
+  // 3. 작품 관리
+  const works=st.works.slice().sort((a,b)=>a.approved-b.approved).map(w=>el('div',{className:'row'},
+    el('img',{src:api.url(w.image),alt:''}),
+    el('span',{textContent:(+w.hall.slice(1)+1)+'전시실 · '+w.title+(w.author==='선생님'?'':' · '+w.author)+(w.approved?'':' (확인 대기)')}),
+    !w.approved&&action('걸기',async()=>{await api.call('mg_approve',{p_token:token,p_id:w.id,p_ok:true});changed=true;await refresh()}),
+    action('내리기',async function(){await api.call('mg_delete_work',{p_token:token,p_id:w.id});changed=true;await refresh()})));
+
+  const link=el('input',{readOnly:true,value:location.href,onfocus:e=>e.target.select()});
+  screen('선생님',
+    field('아이들에게 보낼 주소',link),
+    el('h3',{textContent:'올리는 방식'}),
+    el('label',null,byKids,' 아이들이 직접 올리기'),
+    el('label',null,byMe,' 선생님이 사진을 찍어 올려 주기'),
+    el('label',null,approve,' 아이들 작품은 내가 확인한 뒤에 걸기'),
+    el('details',null,el('summary',{textContent:'미술관·전시실 이름 바꾸기'}),field('미술관 이름',title),names.map((n,i)=>field((i+1)+'전시실',n))),
+    saveSettings,
+    el('h3',{textContent:'선생님이 작품 올리기'}),
+    field('전시실',hall),alreadyBox(()=>files.files.length&&files.onchange()),field('사진 (여러 장 한 번에 가능)',files),fingerBox(()=>picked.forEach(p=>p.draw())),list,publish,
+    el('h3',{textContent:'걸린 작품 '+works.length+'점'}),...works);
+}
+btn(document.body,'up','＋ 작품 올리기',()=>{stopTour();home()}).id='add';
+if(loadError)home();
+
+/* ---------- 크게 보기 ---------- */
+const view=document.getElementById('view');let openArt=null;
+function openArtwork(a){openArt=a;stopTour();
+  document.getElementById('big').src=a.src||a.canvas.toDataURL('image/jpeg',.9);
+  document.getElementById('cap').textContent=(a.name||('작품 '+(a.index+1)))+' · '+(a.room+1)+'전시실 '+ROOMS[a.room].title;
+  view.classList.add('show')}
+function step(d){if(!openArt)return;const own=arts.filter(a=>a.room===openArt.room);openArtwork(own[(own.indexOf(openArt)+d+own.length)%own.length])}
+document.getElementById('prev').onclick=()=>step(-1);
+document.getElementById('next').onclick=()=>step(1);
+document.getElementById('close').onclick=()=>view.classList.remove('show');
+
+/* ---------- 입력 ---------- */
+const canvas=renderer.domElement,ray=new THREE.Raycaster(),keys={};let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};canvas.setPointerCapture(e.pointerId);document.getElementById('hint').style.opacity=0});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(mode==='over'){orbit.a-=dx*.005;orbit.e=Math.min(1.45,Math.max(.45,orbit.e+dy*.004))}
+  else{if(Math.abs(e.clientX-drag.sx)>6)stopTour();yaw+=dx*.004;pitch=Math.min(.6,Math.max(-.6,pitch+dy*.003))}});
+canvas.addEventListener('pointerup',e=>{
+  const d=drag;drag=null;if(!d||Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>6)return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
+  const hit=ray.intersectObjects(clickable,false).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});
+  if(!hit)return;
+  if(mode==='over'){const i=roomAt(hit.point);if(i<0)go('hall');else go('room',i);return}
+  stopTour();
+  if(artOf.has(hit.object))openArtwork(artOf.get(hit.object));else walk=new THREE.Vector3(hit.point.x,pos.y,hit.point.z);
+});
+canvas.addEventListener('wheel',e=>{if(mode==='over')orbit.r=Math.min(130,Math.max(30,orbit.r+e.deltaY*.05));else{stopTour();move(-e.deltaY*.006,0)}},{passive:true});
+addEventListener('keydown',e=>{
+  if(up.classList.contains('show'))return;
+  if(view.classList.contains('show')){if(e.key==='Escape')view.classList.remove('show');if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);return}
+  keys[e.code]=true;if(/^(Key[WASD]|Arrow)/.test(e.code)){stopTour();walk=null}});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+function move(f,s){
+  const dx=-Math.sin(yaw)*f+Math.cos(yaw)*s,dz=-Math.cos(yaw)*f-Math.sin(yaw)*s;
+  if(allowed(pos.x+dx,pos.z))pos.x+=dx;if(allowed(pos.x,pos.z+dz))pos.z+=dz;
+  const i=roomAt(pos),m=i<0?'hall':'room';
+  if(m!==mode||(i>=0&&i!==current)){mode=m;if(i>=0)current=i;show();label()}
+}
+
+/* ---------- 그리기 ---------- */
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;
+  camera.fov=camera.aspect<1?82:65;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const clock=new THREE.Clock();
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  spin.forEach((o,i)=>o.rotation.y=t*.18+i);
+  flakes.forEach(g=>{const a=g.attributes.position.array;for(let k=1;k<a.length;k+=3){a[k]-=dt*.5;if(a[k]<0)a[k]=6}g.attributes.position.needsUpdate=true});
+  if(mode==='over'){
+    camera.position.set(Math.sin(orbit.a)*Math.cos(orbit.e)*orbit.r,Math.sin(orbit.e)*orbit.r,Math.cos(orbit.a)*Math.cos(orbit.e)*orbit.r);
+    const far=Math.max(1,1.5/camera.aspect);camera.position.multiplyScalar(far);camera.lookAt(0,0,0);
+  }else{
+    if(tour){
+      const s=tour.stops[tour.k];
+      if(s.i!==current){current=s.i;mode='room';show();label();pos.copy(s.p);yaw=s.yaw}
+      const k=1-Math.exp(-dt*2.2);pos.lerp(s.p,k);
+      yaw+=Math.atan2(Math.sin(s.yaw-yaw),Math.cos(s.yaw-yaw))*k;pitch*=1-k;
+      if((tour.t+=dt)>s.wait){tour.t=0;tour.k=(tour.k+1)%tour.stops.length}
+    }else{
+      const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+      yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*1.8;
+      if(f||s)move(f*dt*4,s*dt*4);
+      if(walk){const dx=walk.x-pos.x,dz=walk.z-pos.z,d=Math.hypot(dx,dz);
+        if(d<.2)walk=null;else{const st=Math.min(d,dt*5)/d,bx=pos.x,bz=pos.z;
+          if(allowed(pos.x+dx*st,pos.z))pos.x+=dx*st;if(allowed(pos.x,pos.z+dz*st))pos.z+=dz*st;
+          if(Math.hypot(pos.x-bx,pos.z-bz)<.001)walk=null;else move(0,0)}}
+    }
+    camera.position.copy(pos);camera.rotation.set(pitch,yaw,0);
+  }
+  renderer.render(scene,camera);
+}
+go('room',0);frame();
+setTimeout(()=>document.getElementById('hint').style.opacity=0,7000);
+</script>
+</body>
+</html>
